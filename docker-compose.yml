@@ -76,6 +76,7 @@ services:
       - ./scripts/sync-wp-content.sh:/usr/local/bin/sync-wp-content.sh:ro
       - ./scripts/ccd-persist-to-host.sh:/usr/local/bin/ccd-persist-to-host.sh:ro
       - ./docker/opcache-local.ini:/usr/local/etc/php/conf.d/opcache-local.ini:ro
+      - ./docker/session-harden.ini:/usr/local/etc/php/conf.d/session-harden.ini:ro
       - ./docker/apache-performance.conf:/etc/apache2/conf-available/performance.conf:ro
       # Host RW: sync host↔volume + persist apos update no WP Admin
       - ./wordpress:/host-wordpress

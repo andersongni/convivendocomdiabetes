@@ -20,6 +20,7 @@ RUN a2dismod mpm_event 2>/dev/null || true \
 
 COPY --from=wpcli /usr/local/bin/wp /usr/local/bin/wp
 COPY docker/opcache.ini /usr/local/etc/php/conf.d/opcache-prod.ini
+COPY docker/session-harden.ini /usr/local/etc/php/conf.d/session-harden.ini
 COPY docker/apache-performance.conf /etc/apache2/conf-available/performance.conf
 COPY docker/ccdready.php /tmp/ccdready.php
 

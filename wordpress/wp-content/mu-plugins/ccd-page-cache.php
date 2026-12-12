@@ -67,6 +67,10 @@ add_action(
 		if (!defined('WP_CACHE') || !WP_CACHE) {
 			return;
 		}
+		// Staging: não gravar HTML cache (auth Basic precisa sempre passar pelo PHP).
+		if ( function_exists( 'ccd_staging_safe_mode_active' ) && ccd_staging_safe_mode_active() ) {
+			return;
+		}
 		$file = ccd_page_cache_file();
 		if (!$file) {
 			return;

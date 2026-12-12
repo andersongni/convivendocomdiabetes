@@ -201,6 +201,10 @@ function ccd_staging_safe_mode_http_auth() {
 	if ( ! ccd_staging_safe_mode_active() ) {
 		return;
 	}
+	// CLI / WP-CLI: sem auth HTTP (ops, diag, apply).
+	if ( PHP_SAPI === 'cli' || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+		return;
+	}
 	// Healthchecks Railway sem auth.
 	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
 	if ( preg_match( '#^/(ccdhealth|ccdready)(/|$)#', $uri ) ) {
@@ -246,3 +250,17 @@ function ccd_staging_safe_mode_blog_public( $value ) {
 	return '0';
 }
 add_filter( 'pre_option_blog_public', 'ccd_staging_safe_mode_blog_public' );
+
+/**
+ * Noptin/popup: sem formulário público no staging (evita captura e copy EN padrão).
+ * Paridade visual do popup fica documentada como diferença intencional.
+ */
+function ccd_staging_safe_mode_hide_noptin() {
+	if ( ! ccd_staging_safe_mode_active() || is_admin() ) {
+		return;
+	}
+	add_filter( 'noptin_form_shortcode_output', '__return_empty_string', 100 );
+	add_filter( 'noptin_should_show_optin_form', '__return_false', 100 );
+	add_filter( 'noptin_is_form_visible', '__return_false', 100 );
+}
+add_action( 'init', 'ccd_staging_safe_mode_hide_noptin', 1 );

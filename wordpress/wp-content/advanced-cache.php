@@ -12,6 +12,41 @@ if (PHP_SAPI === 'cli' || (defined('WP_CLI') && WP_CLI)) {
 	return;
 }
 
+/**
+ * Staging Basic auth must run before any cache HIT (advanced-cache exits early).
+ * Duplicated lightly here because mu-plugins are not loaded yet.
+ */
+$ccd_stg_raw = getenv( 'CCD_STAGING_SAFE_MODE' );
+if ( $ccd_stg_raw === false || $ccd_stg_raw === '' ) {
+	$ccd_stg_raw = isset( $_ENV['CCD_STAGING_SAFE_MODE'] ) ? (string) $_ENV['CCD_STAGING_SAFE_MODE'] : '';
+}
+$ccd_stg_raw = strtolower( trim( (string) $ccd_stg_raw ) );
+if ( $ccd_stg_raw === '1' || $ccd_stg_raw === 'true' || $ccd_stg_raw === 'yes' ) {
+	$ccd_uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+	if ( ! preg_match( '#^/(ccdhealth|ccdready)(/|$)#', $ccd_uri ) ) {
+		$ccd_user = getenv( 'CCD_STAGING_HTTP_USER' );
+		if ( $ccd_user === false || $ccd_user === '' ) {
+			$ccd_user = isset( $_ENV['CCD_STAGING_HTTP_USER'] ) ? (string) $_ENV['CCD_STAGING_HTTP_USER'] : '';
+		}
+		$ccd_pass = getenv( 'CCD_STAGING_HTTP_PASS' );
+		if ( $ccd_pass === false || $ccd_pass === '' ) {
+			$ccd_pass = isset( $_ENV['CCD_STAGING_HTTP_PASS'] ) ? (string) $_ENV['CCD_STAGING_HTTP_PASS'] : '';
+		}
+		if ( $ccd_user !== '' && $ccd_pass !== '' ) {
+			$ccd_ru = isset( $_SERVER['PHP_AUTH_USER'] ) ? (string) $_SERVER['PHP_AUTH_USER'] : '';
+			$ccd_rp = isset( $_SERVER['PHP_AUTH_PW'] ) ? (string) $_SERVER['PHP_AUTH_PW'] : '';
+			if ( ! hash_equals( $ccd_user, $ccd_ru ) || ! hash_equals( $ccd_pass, $ccd_rp ) ) {
+				header( 'WWW-Authenticate: Basic realm="CCD Staging"' );
+				header( 'HTTP/1.1 401 Unauthorized' );
+				header( 'X-Robots-Tag: noindex, nofollow', true );
+				header( 'Cache-Control: no-store' );
+				echo 'Authentication required';
+				exit;
+			}
+		}
+	}
+}
+
 if (
 	(defined('DOING_CRON') && DOING_CRON)
 	|| (defined('REST_REQUEST') && REST_REQUEST)

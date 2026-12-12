@@ -13,10 +13,53 @@ final class CCD_Backup_Export {
 	const FILES_PER_TICK  = 40;
 	const SQL_HEADER      = "-- CCD Backup SQL dump\n";
 
+	/** Max age for orphan export/import jobs before safe clear (seconds). */
+	const STALE_JOB_TTL = 7200;
+
 	/**
+	 * Clear orphan job/locks older than STALE_JOB_TTL.
+	 *
+	 * @return bool True if something was cleared.
+	 */
+	public static function clear_stale_job() {
+		$cleared = false;
+		$job     = CCD_Backup_Progress::get_job();
+		if ( is_array( $job ) ) {
+			$started = (int) ( $job['started'] ?? 0 );
+			$phase   = (string) ( $job['phase'] ?? '' );
+			$age     = time() - $started;
+			if ( $started > 0 && $age >= self::STALE_JOB_TTL && ! in_array( $phase, array( 'done' ), true ) ) {
+				CCD_Backup_Progress::clear_job();
+				CCD_Backup_Progress::log(
+					'Job órfão removido por tempo-limite.',
+					array(
+						'age_seconds' => $age,
+						'phase'       => $phase,
+						'type'        => (string) ( $job['type'] ?? '' ),
+					)
+				);
+				$cleared = true;
+			}
+		}
+		$lock_ts = get_transient( 'ccd_backup_tick_running' );
+		if ( $lock_ts && is_numeric( $lock_ts ) && ( time() - (int) $lock_ts ) > 120 ) {
+			delete_transient( 'ccd_backup_tick_running' );
+			$cleared = true;
+		}
+		if ( $cleared ) {
+			delete_transient( 'ccd_backup_export_lock' );
+		}
+		return $cleared;
+	}
+
+	/**
+	 * @param bool $manual true se disparado manualmente.
+	 * @param bool $sync   true = processa ticks no mesmo request (explícito; não é padrão de produção).
 	 * @return true|WP_Error
 	 */
-	public static function start( $manual = true ) {
+	public static function start( $manual = true, $sync = false ) {
+		self::clear_stale_job();
+
 		if ( CCD_Backup_Progress::get_job() ) {
 			return new WP_Error( 'ccd_backup_busy', 'Já há um backup ou restore em andamento.' );
 		}
@@ -84,11 +127,54 @@ final class CCD_Backup_Export {
 		);
 		CCD_Backup_Progress::log( 'Export iniciado.', array( 'file' => $basename ) );
 
+		if ( $sync ) {
+			return self::drain_ticks( (string) $job['tick_secret'] );
+		}
+
 		self::kick_async( $job['tick_secret'] );
 		return true;
 	}
 
 	/**
+	 * Export síncrono explícito (CLI/smoke local). Não altera o caminho padrão async de produção.
+	 *
+	 * @param bool $manual
+	 * @return true|WP_Error
+	 */
+	public static function run_sync( $manual = true ) {
+		return self::start( $manual, true );
+	}
+
+	/**
+	 * Processa ticks no mesmo processo até done/error.
+	 *
+	 * @param string $secret
+	 * @param int    $max_ticks
+	 * @return true|WP_Error
+	 */
+	public static function drain_ticks( $secret, $max_ticks = 200000 ) {
+		unset( $secret ); // secret validado no start; ticks internos usam null para não reencadear kick_async.
+		for ( $i = 0; $i < $max_ticks; $i++ ) {
+			// null: não dispara loopback (evita cadeia curl aninhada).
+			$result = self::tick( null );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			if ( ! empty( $result['done'] ) ) {
+				$job = CCD_Backup_Progress::get_job();
+				if ( is_array( $job ) && ( $job['phase'] ?? '' ) === 'error' ) {
+					return new WP_Error( 'ccd_backup_export', (string) ( $job['message'] ?? 'Export falhou.' ) );
+				}
+				return true;
+			}
+		}
+		return new WP_Error( 'ccd_backup_timeout', 'Export síncrono excedeu o limite de ticks.' );
+	}
+
+	/**
+	 * Dispara o próximo tick via loopback. Usa timeout curto (fire-and-forget)
+	 * para não aninhar waits curl→tick→curl (travava o job em "init" no Docker).
+	 *
 	 * @param string|null $secret
 	 */
 	public static function kick_async( $secret = null ) {
@@ -119,8 +205,9 @@ final class CCD_Backup_Export {
 				CURLOPT_POST           => true,
 				CURLOPT_POSTFIELDS     => $body,
 				CURLOPT_RETURNTRANSFER => true,
-				CURLOPT_TIMEOUT        => 15,
-				CURLOPT_CONNECTTIMEOUT => 5,
+				// Fire-and-forget: não esperar a cadeia completa de ticks.
+				CURLOPT_TIMEOUT        => 1,
+				CURLOPT_CONNECTTIMEOUT => 1,
 				CURLOPT_SSL_VERIFYPEER => false,
 				CURLOPT_SSL_VERIFYHOST => 0,
 				CURLOPT_HTTPHEADER     => array( 'Content-Type: application/x-www-form-urlencoded' ),

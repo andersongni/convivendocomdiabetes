@@ -49,13 +49,28 @@ final class CCD_Backup_Paths {
 	}
 
 	/**
-	 * Local Docker: WP_HOME uses localhost:8080 but Apache listens on :80 inside container.
+	 * Local Docker: host publica :8080, Apache no container escuta :80.
+	 * Reescreve qualquer host local (localhost / 127.0.0.1 / ::1) com porta
+	 * publicada para http://127.0.0.1 + path/query (sem porta).
 	 *
 	 * @param string $url
 	 * @return string
 	 */
 	public static function fix_loopback_url( $url ) {
-		return (string) preg_replace( '#^https?://localhost:8080#i', 'http://127.0.0.1', $url );
+		$url = (string) $url;
+		$parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( $url ) : parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return $url;
+		}
+		$host = strtolower( (string) $parts['host'] );
+		$host = trim( $host, '[]' );
+		$local_hosts = array( 'localhost', '127.0.0.1', '::1' );
+		if ( ! in_array( $host, $local_hosts, true ) ) {
+			return $url;
+		}
+		$path  = isset( $parts['path'] ) ? (string) $parts['path'] : '/';
+		$query = isset( $parts['query'] ) ? ( '?' . $parts['query'] ) : '';
+		return 'http://127.0.0.1' . $path . $query;
 	}
 
 	/**

@@ -84,6 +84,9 @@ scripts/_tmp-*
 Thumbs.db
 desktop.ini
 
+# Linha de base — artefatos brutos (JSON/HTML/screenshots/tools)
+local-baseline-raw/
+
 # Docker
 db_data/
 .docker/

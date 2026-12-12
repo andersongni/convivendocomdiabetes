@@ -609,21 +609,9 @@ add_filter( 'wpseo_title', 'ccd_seo_filter_home_title', 25 );
 add_filter( 'wpseo_opengraph_title', 'ccd_seo_filter_home_title', 25 );
 
 /**
- * Breadcrumbs Yoast abaixo do hero (exceto home).
+ * Breadcrumb: implementado em ccd-breadcrumb.php (RF-08).
+ * Yoast breadcrumbs estão desligados no site; não reimprimir aqui para evitar nav duplicada.
  */
-add_action(
-	'mesmerize_after_inner_page_header_content',
-	static function () {
-		if ( is_front_page() || is_home() || ! function_exists( 'yoast_breadcrumb' ) ) {
-			return;
-		}
-		yoast_breadcrumb(
-			'<nav class="ccd-breadcrumbs" aria-label="Breadcrumb"><p id="breadcrumbs">',
-			'</p></nav>'
-		);
-	},
-	8
-);
 
 add_action(
 	'wp_enqueue_scripts',
@@ -637,23 +625,6 @@ add_action(
 		wp_add_inline_style(
 			$handle,
 			<<<'CSS'
-.ccd-breadcrumbs {
-	max-width: 1100px;
-	margin: 0.35rem auto 0.75rem;
-	padding: 0 1.25rem;
-	font-size: 0.9rem;
-	line-height: 1.4;
-	color: #4a5d68;
-}
-.ccd-breadcrumbs #breadcrumbs,
-.ccd-breadcrumbs p {
-	margin: 0;
-}
-.ccd-breadcrumbs a {
-	color: #0277bd;
-	text-decoration: underline;
-	text-underline-offset: 2px;
-}
 .ccd-related-posts {
 	max-width: 720px;
 	margin: 2rem auto 1.5rem;

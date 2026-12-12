@@ -1,0 +1,83 @@
+# Ambiente descartável de restore (Item 3b).
+# Uso:
+#   docker compose -p ccd-restore -f docker-compose.restore.yml up -d
+#   docker compose -p ccd-restore -f docker-compose.restore.yml down -v
+# NÃO usa volumes do projeto principal (convivendocomdiabetes_*).
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ccd_restore
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: restore_root_only
+    volumes:
+      - restore_db_data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3307:3306"
+    command: --max_allowed_packet=512M --innodb_buffer_pool_size=512M
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -prestore_root_only"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  wordpress:
+    image: ccd-wordpress:php8.3-redis
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: ccd_restore
+      WP_HOME: http://127.0.0.1:8081
+      WP_SITEURL: http://127.0.0.1:8081
+      WP_ENVIRONMENT_TYPE: local
+      CCD_LOCAL_SAFE_MODE: "1"
+      CCD_LOCAL_MAILPIT: "0"
+      CCD_BACKUP_DRIVE_DISABLE: "1"
+      CCD_BACKUP_CLIENT_ID: ""
+      CCD_BACKUP_CLIENT_SECRET: ""
+      WP_REDIS_HOST: redis
+      WP_REDIS_PORT: "6379"
+      SYNC_WP_CONTENT: "1"
+      HOST_WORDPRESS: /host-wordpress
+      HOST_WP_CONTENT: /host-wordpress/wp-content
+    entrypoint: ["bash", "/usr/local/bin/local-entrypoint.sh"]
+    command: ["apache2-foreground"]
+    volumes:
+      - ./docker/wp-config.restore.php:/var/www/html/wp-config.php:ro
+      - ./wordpress/.htaccess:/var/www/html/.htaccess:ro
+      - ./scripts/local-entrypoint.sh:/usr/local/bin/local-entrypoint.sh:ro
+      - ./scripts/sync-wp-content.sh:/usr/local/bin/sync-wp-content.sh:ro
+      - ./docker/opcache-local.ini:/usr/local/etc/php/conf.d/opcache-local.ini:ro
+      - ./docker/session-harden.ini:/usr/local/etc/php/conf.d/session-harden.ini:ro
+      - ./docker/apache-performance.conf:/usr/local/etc/apache2/conf-available/performance.conf:ro
+      - ./wordpress:/host-wordpress:ro
+      - restore_wp_content:/var/www/html/wp-content
+      # Artefatos de restore (SQL / .ccdbackup) — somente leitura, fora do Git
+      - ./local-snapshots:/restore-artifacts:ro
+
+volumes:
+  restore_db_data:
+  restore_wp_content:

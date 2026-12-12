@@ -29,6 +29,8 @@ terraform/*.tfplan
 dump-database.sql
 dump-filtered.sql
 backup-local-*.sql
+backup-local-*-checksums.txt
+local-snapshots/
 old-host-upload-links.txt
 old-host-upload-links-only.txt
 rail_home.html
@@ -36,10 +38,13 @@ uploads-sync.tgz
 uploads-essential.tgz
 *.sql
 !db/schema.sql
+*.ccdbackup
 
 # Midia, cache e backups
 wordpress/wp-content/uploads/
 wordpress/wp-content/ccd-uploads-optimize-backup/
+wordpress/wp-content/ccd-mail-log/
+wordpress/wp-content/ccd-backups/
 wordpress/wp-content/cache/
 wordpress/wp-content/upgrade/
 wordpress/wp-content/upgrade-temp-backup/

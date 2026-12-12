@@ -32,6 +32,7 @@ Código, templates, tema filho, plugin próprio, componentes, CSS/JS, busca, nav
 - Toda URL alterada exige redirecionamento 301 e registro no plano da sprint.
 - Não adicione dependências, plugins ou serviços externos sem justificar e obter aprovação.
 - Não exponha segredos, não commite credenciais e não envie dados pessoais a serviços externos.
+- `git add` **somente por caminho explícito**; commits pequenos e separados por item. Sem `--all` / `.` em commits da jornada.
 
 ## Verificação obrigatória por tarefa
 
@@ -40,23 +41,65 @@ Código, templates, tema filho, plugin próprio, componentes, CSS/JS, busca, nav
 - Verificar desktop e mobile (360px), teclado (Tab/foco visível) e contraste quando houver mudança visual.
 - Revisar o próprio diff e confirmar: nenhum conteúdo editorial foi alterado.
 - Entregar resumo com: o que mudou, arquivos tocados, como testou, pendências editoriais e riscos.
+- **Pare ao fim de cada item** da sprint e aguarde revisão/aprovação antes do próximo.
 
 ## Se algo conflitar
 
 Em conflito entre uma tarefa e esta página, esta página vence. Em conflito entre requisitos, pare e pergunte, citando os IDs envolvidos (RF/RNF).
 
-## Arquitetura descoberta na Sprint 0 (11/12/2026)
+## Arquitetura (Sprint 0 + estado ao fim da Sprint 0.5)
 
-- WordPress com tema pai Mesmerize e tema ativo EmpowerWP, ambos de terceiros. Não existe tema filho próprio: customização somente em mu-plugins `ccd-*` e hooks. Nunca edite Mesmerize ou EmpowerWP.
-- Não há build de CSS/JS: estilos e scripts ficam inline em PHP nos mu-plugins, mais CSS gravado no banco (Simple CSS/Customizer). Considere isso ao propor mudanças visuais.
-- Cache HTML próprio e Redis: mudanças visuais exigem o mecanismo de bust de versão já usado nos mu-plugins e conferência com cache limpo.
-- Depois de editar mu-plugins localmente, sincronize o `wp-content` para o container conforme o README do projeto.
-- Decisões aprovadas em `docs/decisoes-sprint-0.md`, incluindo: proibido bump de versão das migrations editoriais e proibido gravar conteúdo/meta/alt automaticamente; Railway é produção e não deve ser tocado nesta jornada: trabalho somente no ambiente local, sem deploy e sem push que acione produção; paginação numerada como base no blog; busca nativa do WordPress.
+- WordPress **7.1.5** (core em `wordpress/wp-admin` + `wordpress/wp-includes`). O bump 7.1.2→7.1.5 foi **commitado separadamente** a pedido do cliente (`dc240f9b`); ver `docs/sprint-0-5/core-wp-modificado.md`. Fora desse caso aprovado, **não** misture diffs de core com itens da jornada.
+- Tema pai **Mesmerize** e tema ativo **EmpowerWP** (terceiros). Não existe tema filho próprio: customização em mu-plugins `ccd-*` e hooks. Nunca edite Mesmerize ou EmpowerWP.
+- Camada própria: mu-plugins `ccd-*` (+ plugin `ccd-backup` versionado sob `wordpress/wp-content/plugins/ccd-backup` e espelho `packages/ccd-backup`).
+- Sem build de CSS/JS: estilos/scripts inline em PHP nos mu-plugins + CSS no banco (Simple CSS/Customizer).
+- Page cache HTML próprio + Redis (objeto): mudanças visuais exigem bust de versão já usado nos mu-plugins e conferência com cache limpo.
+- Depois de editar mu-plugins localmente, sincronize o `wp-content` do host → container (`.\scripts\sync-local-wp-content.ps1` / README).
+- Testes: PHPUnit (`composer test`) em `tests/Unit` com stubs; smokes/scripts em `scripts/` (ex.: `editorial-freeze-check.sh`, baseline, restore).
+- IDs/formas fixas conhecidas (Noptin popup, hubs SEO, etc.) permanecem conforme docs/código; não inventar novos IDs editoriais.
 
-## Ambiente: somente local
+## Decisões D-1 a D-4 (vigentes)
 
-- O Railway é produção. Não acesse o Railway para escrita, não faça deploy, não sincronize banco/mídia local para produção e não altere configurações de produção.
-- Toda alteração desta jornada é feita apenas no ambiente local do cliente, em branch local.
-- Como push/PR na `main` aciona o pipeline de produção, não faça push para a `main` nem merge nela sem aprovação expressa do cliente ao final da jornada.
-- Testes de formulários, newsletter e e-mail devem ser locais e em modo seguro, sem envios reais.
-- A publicação final será uma etapa separada, com plano de deploy, backup e rollback aprovados.
+Registro canônico: `docs/decisoes-sprint-0.md`.
+
+| ID | Resumo |
+|----|--------|
+| **D-1** | Congelar escritas editoriais automáticas (`ccd-seo-editorial` / content / boost). Sem bump de `CCD_SEO_*_VERSION`. Visual/filtros permanecem. |
+| **D-2** | Somente ambiente local nesta jornada; Railway = produção, sem escrita/deploy/push que acione `main`. |
+| **D-3** | Blog: paginação numerada acessível como base (sem scroll infinito automático). |
+| **D-4** | Busca nativa WordPress (`?s=`), sem plugin novo na primeira entrega. |
+
+## Congelamento editorial (D-1) — operação
+
+- Guarda: `ccd_editorial_writes_allowed()` (mu-plugin / lib). **Não** definir `CCD_EDITORIAL_WRITES_ALLOW` nesta jornada.
+- Proibido bump de `CCD_SEO_EDITORIAL_VERSION`, `CCD_SEO_CONTENT_VERSION`, `CCD_SEO_BOOST_VERSION` (e equivalentes) sem aprovação editorial expressa.
+- Proibido alterar conteúdo de posts/páginas/meta/alt/termos para “fazer o teste passar”.
+- Inventário do que já foi gravado (somente leitura): `docs/sprint-0-5/inventario-escritas-editoriais.md`.
+
+## Ambiente local da jornada (D-2)
+
+- Branch única de trabalho: **`jornada-melhorias-local`**. Sem push para `main`/remoto e sem Railway até a **publicação final** com aprovação expressa.
+- Local: Docker Compose, `http://localhost:8080` / `http://127.0.0.1:8080`. Portas publicadas só em **127.0.0.1**.
+- **Safe-mode** (`CCD_LOCAL_SAFE_MODE=1`): e-mail via Mailpit ou log local; HTTP a Google/Drive bloqueado pelo mu-plugin de safe-mode.
+- **Drive desligado no local**: `CCD_Backup_Settings::drive_allowed()` falso com `CCD_BACKUP_DRIVE_DISABLE` e/ou safe-mode + URL localhost; safe-mode é segunda trava HTTP.
+- `DISABLE_WP_CRON=1`; perfil compose `wp-cron` permanece parado até decisão posterior.
+- Publicação futura (não executar agora): `docs/publicacao-futura.md`.
+
+## ccd-backup (estado Sprint 0.5)
+
+- Export local `.ccdbackup` e import síncrono explícito (`run_sync`) provados; restore em ambiente descartável (`docker-compose.restore.yml`, projeto `ccd-restore`) provado.
+- Diagnóstico: `docs/sprint-0-5/ccd-backup-diagnostico.md`. Restauração: `docs/sprint-0-5/restauracao-backup.md`.
+- Comportamentos que podem afetar produção (timeout `kick_async`, wipe de schema no import, realign de URLs, etc.) ficam para **decisão na publicação** — não promover sem revisão.
+
+## Onde estão os artefatos da Sprint 0.5
+
+| Artefato | Caminho |
+|----------|---------|
+| Inventário de escritas editoriais | `docs/sprint-0-5/inventario-escritas-editoriais.md` |
+| Core WP 7.1.5 | `docs/sprint-0-5/core-wp-modificado.md` |
+| Diagnóstico backup | `docs/sprint-0-5/ccd-backup-diagnostico.md` |
+| Restauração descartável | `docs/sprint-0-5/restauracao-backup.md` |
+| Linha de base (resumos) | `docs/baseline/2026-12-12/` |
+| Brutos baseline (fora do Git) | `local-baseline-raw/` |
+| Snapshots/dumps locais (fora do Git) | `local-snapshots/`, `*.sql`, `*.ccdbackup` |
+| Checagem de segredos | `docs/sprint-0-5/checagem-segredos.md` |

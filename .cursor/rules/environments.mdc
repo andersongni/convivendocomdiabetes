@@ -5,15 +5,23 @@ alwaysApply: true
 
 # Ambientes (CCD)
 
-## Regra temporária da jornada atual — somente local
+## Regra da jornada atual — somente local (D-2)
 
-Até o cliente aprovar expressamente o fim da jornada, **toda alteração é somente no ambiente local**. Nesta fase é proibido promover para produção: sem push/PR para a `main`, sem merge na `main`, sem deploy e sem acesso de escrita ao Railway, ainda que o fluxo normal descrito abaixo preveja promoção após validação local. A publicação final será uma etapa separada, com aprovação expressa.
+Até o cliente aprovar expressamente a **publicação final**, **toda alteração é somente no ambiente local**, na branch `jornada-melhorias-local`.
 
+Nesta fase é **proibido**:
 
-## Escopo de trabalho
+- push/PR para a `main`, merge na `main`, deploy;
+- acesso de escrita ao Railway;
+- sincronização local → produção;
+- qualquer promoção que acione o pipeline de produção.
 
-1. **Desenvolver e validar no localhost** (`docker compose`, `http://localhost:8080`).
-2. **Promover para produção** via merge/`push` na `main` (environment Railway `production`) + IaC quando aplicável.
+Ainda que o fluxo normal abaixo descreva promoção após validação local, essa promoção está **suspensa** até a etapa separada de publicação, com aprovação expressa.
+
+## Escopo de trabalho (fluxo normal, pós-jornada)
+
+1. **Desenvolver e validar no localhost** (`docker compose`, `http://localhost:8080` / `http://127.0.0.1:8080`).
+2. **Promover para produção** via merge/`push` na `main` (environment Railway `production`) + IaC quando aplicável — **somente após aprovação da publicação final**.
 3. **Estrutura de banco**: mudanças de schema vão em migrations versionadas em `db/` (não editar produção “na mão”; não depender de dump completo para DDL).
 4. **Produção pública**: `https://convivendocomdiabetes.com` (serviço Railway). `www.convivendocomdiabetes.com` redireciona (301) para o apex.
 
@@ -23,7 +31,7 @@ Para **qualquer** mudança de código, UX, SEO, mu-plugin, tema ou smoke:
 
 1. Aplicar / sincronizar no **localhost** (`docker compose`, sync mu-plugins se preciso: `.\scripts\sync-local-wp-content.ps1`).
 2. Verificar em `http://localhost:8080` (página afetada + regressão mínima).
-3. Só então commit/`push`/`PR` para promover à produção.
+3. Só então commit/`push`/`PR` para promover à produção — **passo 3 suspenso durante a jornada** (ver regra D-2 acima).
 
 Não validar só em produção. Não pedir commit/push de alteração ainda não refletida e checada no localhost, salvo pedido explícito do usuário para pular essa etapa.
 
@@ -31,16 +39,21 @@ Não validar só em produção. Não pedir commit/push de alteração ainda não
 
 | Ambiente | URL / acesso | Uso |
 |----------|----------------|-----|
-| Local | `http://localhost:8080` | Desenvolvimento e QA |
-| Produção (Railway) | `https://convivendocomdiabetes.com` | Site público + wp-admin (`/login`) |
+| Local | `http://localhost:8080` / `http://127.0.0.1:8080` | Desenvolvimento e QA (jornada atual) |
+| Restore descartável | `http://127.0.0.1:8081` (`docker-compose.restore.yml`, projeto `ccd-restore`) | Testes de restore apenas |
+| Produção (Railway) | `https://convivendocomdiabetes.com` | Site público + wp-admin (`/login`) — **somente leitura/inspeção se pedido; sem escrita nesta jornada** |
 
 Não usar `*.up.railway.app` como URL canônica de **produção**. `WP_HOME` / `WP_SITEURL` em produção = `https://convivendocomdiabetes.com`.
 
-## Fluxo esperado
+Portas Docker locais publicadas apenas em **127.0.0.1**.
+
+## Fluxo esperado (após publicação aprovada)
 
 ```
 localhost → push/PR main → CI → Railway production (apex)
 ```
+
+Durante a Sprint 0.5 / jornada: parar em commits locais na `jornada-melhorias-local`.
 
 ## O que promove vs o que não promove
 
@@ -58,3 +71,5 @@ localhost → push/PR main → CI → Railway production (apex)
 | `.env.railway.example` | Catálogo Railway (dashboard / `.railway/railway.ts`) |
 
 Não colocar `WP_ADMIN_*` nem secrets de produção no `.env` local. Não carregar `.env` local no Railway.
+
+Local: `CCD_LOCAL_SAFE_MODE`, Mailpit/log de e-mail, `CCD_BACKUP_DRIVE_DISABLE` / Drive off no localhost.

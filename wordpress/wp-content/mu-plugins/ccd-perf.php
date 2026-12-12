@@ -258,9 +258,9 @@ add_action(
 			. '.header-homepage .align-holder.right{text-align:right!important;margin-left:auto;}'
 			. '.header-homepage .hero-title,.header-homepage h1.h1-h{color:#fff!important;font-weight:700!important;}'
 			. '.header-homepage .header-subtitle{color:#fff!important;font-weight:700!important;}'
-			. '@media (max-width:767px){.header-homepage{min-height:32rem!important;background-position:50% 20%!important;}'
-			. '.header-homepage .header-description-row{padding-top:6.5rem!important;padding-bottom:5rem!important;'
-			. 'min-height:26rem!important;}}'
+			. '@media (max-width:767px){.header-homepage{min-height:36rem!important;background-position:50% 20%!important;}'
+			. '.header-homepage .header-description-row{padding-top:6.5rem!important;padding-bottom:9rem!important;'
+			. 'min-height:30rem!important;}}'
 			. '</style>' . "\n";
 	},
 	1

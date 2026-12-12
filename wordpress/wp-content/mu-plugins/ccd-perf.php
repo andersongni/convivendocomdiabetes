@@ -267,6 +267,47 @@ add_action(
 );
 
 /**
+ * Critical CSS mínimo das páginas internas: reserva geometria de header/nav,
+ * breadcrumb, título e primeira dobra antes do theme.bundle async.
+ * Não duplica o tema; espelha só o necessário para CLS (Item 3).
+ */
+add_action(
+	'wp_head',
+	static function () {
+		if ( is_admin() || is_front_page() ) {
+			return;
+		}
+		echo '<style id="ccd-inner-critical">'
+			. 'body{margin:0;}'
+			. '#page-top.header-top{display:block;box-sizing:border-box;}'
+			. '#page-top .navigation-bar{display:block;box-sizing:border-box;min-height:4.5rem;'
+			. 'position:relative;z-index:10000;width:100%;}'
+			. '#page-top .navigation-wrapper{display:flex;align-items:center;box-sizing:border-box;'
+			. 'min-height:4.5rem;padding:0.5rem 1rem;}'
+			. '#page-top .logo_col{flex:0 0 auto;}'
+			. '#page-top .custom-logo-link img.custom-logo{display:block;width:auto;height:auto;'
+			. 'max-height:3.25rem;max-width:11rem;}'
+			. '#page-top .main_menu_col{flex:1 1 auto;}'
+			. '#page{display:block;box-sizing:border-box;}'
+			. '#page-content.content{display:block;box-sizing:border-box;padding-top:1rem;}'
+			. '.ccd-breadcrumbs{display:block;box-sizing:border-box;min-height:1.75rem;'
+			. 'margin:0 0 0.75rem;padding:0.25rem 0;}'
+			. '.entry-header,.page-header{display:block;box-sizing:border-box;min-height:2.5rem;}'
+			. 'h1.ccd-post-entry-title,h1.page-title,.entry-header h1{display:block;margin:0 0 0.5rem;'
+			. 'line-height:1.25;font-size:clamp(1.5rem,4vw,2.25rem);}'
+			// height:auto + width/height HTML: o browser reserva ratio intrínseco.
+			. '.post-content-inner img,.entry-content img,.post-item img.wp-post-image{'
+			. 'max-width:100%;height:auto;}'
+			. '@media (max-width:767px){'
+			. '#page-top .navigation-bar,#page-top .navigation-wrapper{min-height:5rem;}'
+			. '#page-top .custom-logo-link img.custom-logo{max-height:2.75rem;max-width:9rem;}'
+			. '}'
+			. '</style>' . "\n";
+	},
+	1
+);
+
+/**
  * CSS pesado do tema: nao bloqueia first paint (media=print → all).
  * Sem <noscript> duplicado (evita baixar o CSS 2x).
  *
@@ -282,15 +323,14 @@ function ccd_perf_async_style_tag( $html, $handle ) {
 		return $html;
 	}
 	/*
-	 * Home: nao deferir CSS de layout do header — sem isso o CLS lab volta ~1.8
-	 * (medido). Bundles (theme.bundle) seguem async; critical CSS + style.min
-	 * blocking estabilizam o hero. LCP mobile restante = BG CSS + throttling.
+	 * Nao deferir CSS de layout do header em nenhuma pagina — sem isso o CLS lab
+	 * volta ~1.3–1.8 nas internas e ~1.8 na home (medido). Bundles (theme.bundle)
+	 * seguem async; critical CSS (home + internas) + style.min blocking estabilizam
+	 * header/nav/titulo. LCP: medir custo ao alterar esta lista.
 	 */
-	if ( function_exists( 'is_front_page' ) && is_front_page() ) {
-		$keep_blocking = array( 'mesmerize-style', 'mesmerize-parent', 'empowerwp-style' );
-		if ( in_array( (string) $handle, $keep_blocking, true ) ) {
-			return $html;
-		}
+	$keep_blocking = array( 'mesmerize-style', 'mesmerize-parent', 'empowerwp-style' );
+	if ( in_array( (string) $handle, $keep_blocking, true ) ) {
+		return $html;
 	}
 	$async_handles = array(
 		'mesmerize-parent',

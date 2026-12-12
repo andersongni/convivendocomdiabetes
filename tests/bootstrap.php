@@ -59,3 +59,4 @@ require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-cc
 require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-paths.php';
 require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-progress.php';
 require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-export.php';
+require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-import.php';

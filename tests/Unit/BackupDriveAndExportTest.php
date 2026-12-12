@@ -13,9 +13,13 @@ final class BackupDriveAndExportTest extends TestCase {
 	/** @var array<string, string|false> */
 	private array $envBackup = array();
 
+	/** @var mixed */
+	private $wpdbBackup = null;
+
 	protected function setUp(): void {
 		ccd_test_reset_state();
 		$this->envBackup = array();
+		$this->wpdbBackup = $GLOBALS['wpdb'] ?? null;
 		$this->clearEnv( 'CCD_BACKUP_DRIVE_DISABLE' );
 		$this->clearEnv( 'CCD_LOCAL_SAFE_MODE' );
 		$this->clearEnv( 'WP_HOME' );
@@ -30,6 +34,11 @@ final class BackupDriveAndExportTest extends TestCase {
 				putenv( $name . '=' . $value );
 				$_ENV[ $name ] = $value;
 			}
+		}
+		if ( $this->wpdbBackup !== null ) {
+			$GLOBALS['wpdb'] = $this->wpdbBackup;
+		} elseif ( isset( $GLOBALS['wpdb'] ) ) {
+			unset( $GLOBALS['wpdb'] );
 		}
 	}
 
@@ -148,5 +157,54 @@ final class BackupDriveAndExportTest extends TestCase {
 		$this->assertSame( 'sync', $params[1]->getName() );
 		$this->assertTrue( $params[1]->isDefaultValueAvailable() );
 		$this->assertFalse( $params[1]->getDefaultValue() );
+	}
+
+	public function testImportRunSyncIsExplicitHelper(): void {
+		$this->assertTrue( method_exists( \CCD_Backup_Import::class, 'run_sync' ) );
+		$this->assertTrue( method_exists( \CCD_Backup_Import::class, 'drain_ticks' ) );
+		$ref = new \ReflectionMethod( \CCD_Backup_Import::class, 'start' );
+		$this->assertSame( 2, $ref->getNumberOfParameters() );
+		$params = $ref->getParameters();
+		$this->assertSame( 'sync', $params[1]->getName() );
+		$this->assertTrue( $params[1]->isDefaultValueAvailable() );
+		$this->assertFalse( $params[1]->getDefaultValue() );
+	}
+
+	public function testImportRealignSiteUrlsUsesWpHomeConstants(): void {
+		if ( ! defined( 'WP_HOME' ) ) {
+			define( 'WP_HOME', 'http://127.0.0.1:8081' );
+		}
+		if ( ! defined( 'WP_SITEURL' ) ) {
+			define( 'WP_SITEURL', 'http://127.0.0.1:8081' );
+		}
+		update_option( 'home', 'http://localhost:8080' );
+		update_option( 'siteurl', 'http://localhost:8080' );
+		\CCD_Backup_Import::realign_site_urls();
+		$this->assertSame( 'http://127.0.0.1:8081', get_option( 'home' ) );
+		$this->assertSame( 'http://127.0.0.1:8081', get_option( 'siteurl' ) );
+	}
+
+	public function testImportWipeDatabaseTablesDropsAll(): void {
+		$dropped = array();
+		$wpdb    = new class( $dropped ) {
+			/** @var list<string> */
+			public $dropped;
+			public function __construct( &$dropped ) {
+				$this->dropped = &$dropped;
+			}
+			public function query( $sql ) {
+				if ( preg_match( '/DROP TABLE IF EXISTS `([^`]+)`/', (string) $sql, $m ) ) {
+					$this->dropped[] = $m[1];
+				}
+				return true;
+			}
+			public function get_col( $sql ) {
+				unset( $sql );
+				return array( 'wp_posts', 'wp_options' );
+			}
+		};
+		$GLOBALS['wpdb'] = $wpdb;
+		\CCD_Backup_Import::wipe_database_tables();
+		$this->assertSame( array( 'wp_posts', 'wp_options' ), $dropped );
 	}
 }

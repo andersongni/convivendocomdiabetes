@@ -1,66 +1,80 @@
-# Staging Railway (D-2 atualizado)
+# Staging Railway (D-2)
 
 Homologação pública isolada. **Produção permanece intocada** até a publicação final aprovada.
 
-> Estado em 12/12/2026 (Checkpoint A): environment `staging` **ainda não criado**. Este documento descreve a decisão e o plano; URL, credenciais e custos confirmados serão preenchidos após as Fases B–C.
+## URL e acesso
 
-## Decisão
+| Item | Valor |
+|------|--------|
+| URL pública | `https://ccd-staging-wp-staging.up.railway.app` |
+| Environment Railway | `staging` (`67044ee8-61a9-46d5-b9bb-1360345bbe9c`) |
+| Branch de deploy | `jornada-melhorias-local` |
+| Commit promovido (Fase C) | `f6fb5d24` (mu-plugin staging safe-mode) |
+| Auth | HTTP Basic (credencial **fora do Git** — arquivo local `local-snapshots/staging-secrets/ACCESS.txt` na máquina do operador) |
+| WP admin | usuário `ccd_staging_admin` (senha no mesmo arquivo local; **não** funciona com credenciais de produção) |
 
-- Branch de código: **`jornada-melhorias-local`** (única de trabalho da jornada).
-- Push permitido: **somente** essa branch → `origin` (alimenta staging).
-- Proibido: push/merge/`main`, deploy ou escrita no environment **`production`**, sync staging → produção.
-- Staging: público na internet, com **autenticação de acesso**, **noindex**, sem SMTP/Drive/newsletter/analytics reais.
+Não versionar senhas, dumps nem `.env` de staging.
 
-## Arquitetura planejada (Fase B)
+## Arquitetura
 
-No **mesmo projeto** Railway `convivendocomdiabetes`, criar environment **`staging`** com resources **próprios** (nada compartilhado com production):
+Projeto Railway `convivendocomdiabetes` — environment **`staging`** com resources próprios:
 
-| Resource | Papel |
-|----------|--------|
-| Service WordPress (Dockerfile do repo) | App; branch `jornada-melhorias-local` |
-| MySQL | Banco exclusivo do staging |
-| Redis | Object cache exclusivo |
-| Volume uploads | `/var/www/html/wp-content/uploads` exclusivo |
-| Volume MySQL | datadir exclusivo |
-| Volume Redis (se aplicável) | dados exclusivos |
+| Resource | Nome | Notas |
+|----------|------|--------|
+| WordPress | `ccd-staging-wp` | Dockerfile; repo `@jornada-melhorias-local`; domínio `*.up.railway.app` |
+| MySQL | `MySQL-fWcG` | Template; DB `ccd_staging` |
+| Redis | `Redis-1yoE` | Template |
+| Volume uploads | `staging-uploads-1g` | **1024 MB** |
+| Volume MySQL | `mysql-volume` | **5000 MB** (default do template; não encolhível) |
+| Volume Redis | `redis-volume-NyvQ` | **5000 MB** (default do template) |
 
-Produção (já existente, **não alterar**): environment `production`, service `convivendocomdiabetes` ← repo `@main`, domínios `convivendocomdiabetes.com` / `www`.
+Produção (não alterar): environment `production`, service `convivendocomdiabetes` ← `@main`, domínios apex/`www`.
 
-## Como promover código (após staging existir)
+## Safe-mode
 
-1. Desenvolver e validar no localhost (`http://127.0.0.1:8080`).
-2. Commit na branch `jornada-melhorias-local`.
-3. `git push origin jornada-melhorias-local` (hook + pushurl permitem só essa ref).
-4. Acompanhar deploy no environment `staging` (não em `production`).
+Variáveis (nomes): `WP_ENVIRONMENT_TYPE=staging`, `CCD_STAGING_SAFE_MODE=1`, `CCD_BACKUP_DRIVE_DISABLE=1`, `DISABLE_WP_CRON=1`, `CCD_STAGING_HTTP_USER` / `CCD_STAGING_HTTP_PASS`, salts e `WP_ADMIN_*` exclusivos.
 
-## Safe-mode e SEO
+Comportamento (`ccd-staging-safe-mode.php`):
 
-- `WP_ENVIRONMENT_TYPE=staging`
-- `CCD_STAGING_SAFE_MODE=1`
-- `noindex,nofollow` global; `robots.txt` bloqueando; sitemap não divulgado a buscadores
-- Auth HTTP (ou equivalente) no site inteiro — credencial **fora do Git**
-- E-mail: só log (sem SMTP real)
-- `CCD_BACKUP_DRIVE_DISABLE` / Drive e OAuth off
-- Noptin sem envio externo / sem lista real
-- Formulários sem envio real; reCAPTCHA teste ou desligado (documentar)
-- Freeze editorial: sem `CCD_EDITORIAL_WRITES_ALLOW`; sem bump `CCD_SEO_*_VERSION`
+- e-mail só log (sem SMTP real);
+- HTTP a Google/Drive bloqueado;
+- `noindex,nofollow` + `X-Robots-Tag` + `robots.txt` `Disallow: /`;
+- auth HTTP no site (exceto `/ccdhealth` e `/ccdready`);
+- freeze editorial inalterado (sem `CCD_EDITORIAL_WRITES_ALLOW`).
 
-## Dados
+## Como promover código
 
-Importar **somente** dump sanitizado (usuários/sessões/e-mails/tokens/integrações removidos ou substituídos; posts/páginas/mídia pública preservados). Procedimento dedicado ao staging — **não** usar `scripts/sync-local-to-railway.ps1` se houver caminho para produção.
+1. Validar no localhost.
+2. Commit em `jornada-melhorias-local`.
+3. `git push origin jornada-melhorias-local` (hook bloqueia `main`).
+4. Acompanhar deploy só no environment `staging`.
 
-## Desligar staging
+## Dados sanitizados
 
-No dashboard Railway: parar/remover services e volumes do environment `staging` (ou o environment inteiro). Não tocar em `production`.
+- Fonte: dump local → schema throwaway → DELETE usuários/comentários/assinantes/transients/opções de integração → REPLACE de URLs técnicas → dump.
+- Contagens típicas pós-sanitização: users 0 (+ admin staging inserido depois), comments 0, noptin_subscribers 0, posts publish ~188, options ~556.
+- Checksums editoriais **antes** da sanitização = snapshot `backup-local-20261211-2355` (inalterados no DB local principal).
+- Mídia: upload seletivo para `staging-uploads-1g` via `railway volume files` (requer chave SSH registrada no Railway).
+- **Não** usar `scripts/sync-local-to-railway.ps1` (caminho histórico de produção).
 
-## Custos / recursos
+## Custos (ordem de grandeza)
 
-Ver inventário e estimativa no Checkpoint A (relatório da sessão / abaixo após Fase C). Plano Hobby atual; staging adiciona stack completa → **gasto incremental** — criar só após aprovação explícita do custo.
+- Plano Hobby; sem upgrade.
+- Uploads staging: 1 GB; MySQL/Redis staging: 5 GB cada (default template).
+- Estimativa total com production + staging: ~**US$ 12–15/mês** (usage sobe após alguns dias com a 2ª stack). Bill projetado imediato no dashboard ainda pode refletir sobretudo a stack antiga até estabilizar.
 
-## Pendências (Checkpoint A)
+## Desligar / apagar staging
 
-- [ ] Aprovação do custo incremental estimado
-- [ ] Fase B: criar environment + services + vars + auth
-- [ ] Fase B: dump sanitizado + import
-- [ ] Fase C: deploy da branch + verificação pública
-- [ ] Preencher URL pública e operação definitiva neste arquivo (sem senhas)
+1. No dashboard Railway → environment **`staging`** → remova ou pause `ccd-staging-wp`, `MySQL-fWcG`, `Redis-1yoE` e volumes associados.
+2. Ou delete o environment `staging` inteiro.
+3. **Não** tocar em `production`.
+4. Opcional: remover chave SSH `ccd-staging-volume` da conta se não for mais necessária.
+5. Apagar artefatos locais `local-snapshots/staging-secrets/` e `local-snapshots/staging-data/` (contêm senhas/dumps).
+
+## Pendências
+
+- [ ] Concluir upload de todas as pastas de mídia se algum ano ainda estiver pendente no volume 1 GB.
+- [ ] Confirmar no dashboard, após 24–48 h, o usage real vs estimativa US$ 12–15.
+- [ ] reCAPTCHA: desativado / sem chaves reais no staging (documentado).
+- [ ] Noptin: sem lista/envio real (tabelas truncadas + safe-mode).
+- [ ] Opcional: reduzir custo futuro recriando MySQL/Redis com volumes 1 GB (exige delete+recreate; volumes atuais não encolhem).

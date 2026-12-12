@@ -185,6 +185,40 @@ add_action(
 );
 
 /**
+ * Critical CSS do hero/header (home): geometria + overlay antes do CSS async do tema.
+ * Espelha regras RF-01/RF-02 do ccd-a11y sem carregar o tema inteiro.
+ */
+add_action(
+	'wp_head',
+	static function () {
+		if ( is_admin() || ! is_front_page() ) {
+			return;
+		}
+		echo '<style id="ccd-hero-critical">'
+			. '.header-homepage{position:relative!important;isolation:isolate;box-sizing:border-box!important;'
+			. 'min-height:28rem!important;background-color:#0f2433!important;background-size:cover!important;'
+			. 'background-repeat:no-repeat!important;}'
+			. '.header-homepage::before{content:""!important;display:block!important;position:absolute!important;'
+			. 'inset:0!important;z-index:1!important;pointer-events:none!important;'
+			. 'background:linear-gradient(180deg,rgba(8,28,42,.62) 0%,rgba(8,28,42,.78) 100%)!important;}'
+			. '.header-homepage .header-description,.header-homepage .header-description-row,'
+			. '.header-homepage .header-content,.header-homepage .align-holder{position:relative!important;z-index:2!important;}'
+			. '.header-homepage .header-description{display:block!important;min-height:0!important;padding:0!important;}'
+			. '.header-homepage .header-description-row{display:flex!important;width:100%;box-sizing:border-box!important;'
+			. 'padding-top:5.5rem!important;padding-bottom:6.5rem!important;min-height:22rem!important;margin:0!important;}'
+			. '.header-homepage .header-content,.header-homepage .align-holder{display:block!important;transform:none!important;}'
+			. '.header-homepage .align-holder.right{text-align:right!important;margin-left:auto;}'
+			. '.header-homepage .hero-title,.header-homepage h1.h1-h{color:#fff!important;font-weight:700!important;}'
+			. '.header-homepage .header-subtitle{color:#fff!important;font-weight:700!important;}'
+			. '@media (max-width:767px){.header-homepage{min-height:32rem!important;background-position:50% 20%!important;}'
+			. '.header-homepage .header-description-row{padding-top:6.5rem!important;padding-bottom:5rem!important;'
+			. 'min-height:26rem!important;}}'
+			. '</style>' . "\n";
+	},
+	1
+);
+
+/**
  * CSS pesado do tema: nao bloqueia first paint (media=print → all).
  * Sem <noscript> duplicado (evita baixar o CSS 2x).
  *
@@ -198,6 +232,16 @@ function ccd_perf_async_style_tag( $html, $handle ) {
 	}
 	if ( stripos( $html, 'onload=' ) !== false ) {
 		return $html;
+	}
+	/*
+	 * Home: nao deferir CSS de layout do header (causa primaria de CLS ~1.8).
+	 * Bundles pesados (theme.bundle) continuam async; critical CSS cobre o hero.
+	 */
+	if ( function_exists( 'is_front_page' ) && is_front_page() ) {
+		$keep_blocking = array( 'mesmerize-style', 'mesmerize-parent', 'empowerwp-style' );
+		if ( in_array( (string) $handle, $keep_blocking, true ) ) {
+			return $html;
+		}
 	}
 	$async_handles = array(
 		'mesmerize-parent',

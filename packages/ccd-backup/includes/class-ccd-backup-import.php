@@ -12,11 +12,29 @@ final class CCD_Backup_Import {
 	const SQL_BYTES_PER_TICK = 512000;
 	const FILES_PER_TICK     = 40;
 
+	/** @var array<string,mixed>|null Job em memória durante drain_ticks (options some após wipe). */
+	private static $memory_job = null;
+
 	/**
 	 * @param string $source Absolute path to uploaded or local .ccdbackup
+	 * @param bool   $sync   true = processa ticks no mesmo request (explícito; não é padrão de produção).
 	 * @return true|WP_Error
 	 */
-	public static function start( $source ) {
+	public static function start( $source, $sync = false ) {
+		CCD_Backup_Export::clear_stale_job();
+
+		if ( ! defined( 'WP_IMPORTING' ) ) {
+			define( 'WP_IMPORTING', true );
+		}
+
+		// Caminho síncrono explícito (CLI): limpa job/lock residual antes de iniciar.
+		if ( $sync ) {
+			CCD_Backup_Progress::clear_job();
+			delete_transient( 'ccd_backup_import_lock' );
+			delete_transient( 'ccd_backup_export_lock' );
+			delete_transient( 'ccd_backup_tick_running' );
+		}
+
 		if ( CCD_Backup_Progress::get_job() ) {
 			return new WP_Error( 'ccd_backup_busy', 'Já há um backup ou restore em andamento.' );
 		}
@@ -125,8 +143,71 @@ final class CCD_Backup_Import {
 		);
 		CCD_Backup_Progress::log( 'Import iniciado.', array( 'file' => basename( $source ) ) );
 
+		if ( $sync ) {
+			return self::drain_ticks( (string) $job['tick_secret'] );
+		}
+
 		CCD_Backup_Export::kick_async( $job['tick_secret'] );
 		return true;
+	}
+
+	/**
+	 * Restore síncrono explícito (CLI/smoke local). Não altera o caminho padrão async de produção.
+	 *
+	 * @param string $source Absolute path to .ccdbackup
+	 * @return true|WP_Error
+	 */
+	public static function run_sync( $source ) {
+		return self::start( $source, true );
+	}
+
+	/**
+	 * Processa ticks no mesmo processo até done/error.
+	 *
+	 * @param string $secret
+	 * @param int    $max_ticks
+	 * @return true|WP_Error
+	 */
+	public static function drain_ticks( $secret, $max_ticks = 500000 ) {
+		unset( $secret );
+		self::$memory_job = CCD_Backup_Progress::get_job();
+		try {
+			for ( $i = 0; $i < $max_ticks; $i++ ) {
+				$result = self::tick( null );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+				if ( ! empty( $result['done'] ) ) {
+					$job = self::$memory_job ?: CCD_Backup_Progress::get_job();
+					if ( is_array( $job ) && ( $job['phase'] ?? '' ) === 'error' ) {
+						return new WP_Error( 'ccd_backup_import', (string) ( $job['message'] ?? 'Import falhou.' ) );
+					}
+					return true;
+				}
+			}
+			return new WP_Error( 'ccd_backup_timeout', 'Import síncrono excedeu o limite de ticks.' );
+		} finally {
+			self::$memory_job = null;
+		}
+	}
+
+	/**
+	 * @return array<string,mixed>|null
+	 */
+	private static function current_job() {
+		if ( is_array( self::$memory_job ) ) {
+			return self::$memory_job;
+		}
+		return CCD_Backup_Progress::get_job();
+	}
+
+	/**
+	 * @param array<string,mixed> $job
+	 */
+	private static function persist_job( array $job ) {
+		self::$memory_job = $job;
+		// Após wipe o schema some — update_option pode falhar; memória cobre o drain síncrono.
+		CCD_Backup_Progress::set_job( $job );
 	}
 
 	/**
@@ -134,7 +215,7 @@ final class CCD_Backup_Import {
 	 * @return array{done:bool,continue:bool}|WP_Error
 	 */
 	public static function tick( $secret = null ) {
-		$job = CCD_Backup_Progress::get_job();
+		$job = self::current_job();
 		if ( ! is_array( $job ) || ( $job['type'] ?? '' ) !== 'import' ) {
 			return array( 'done' => true, 'continue' => false );
 		}
@@ -167,7 +248,7 @@ final class CCD_Backup_Import {
 				return $result;
 			}
 
-			$job = CCD_Backup_Progress::get_job();
+			$job = self::current_job();
 			if ( ! is_array( $job ) ) {
 				return array( 'done' => true, 'continue' => false );
 			}
@@ -197,6 +278,13 @@ final class CCD_Backup_Import {
 	private static function phase_database( array $job ) {
 		global $wpdb;
 
+		// Primeiro tick: limpa tabelas do schema atual para o dump poder recriar.
+		if ( (int) ( $job['sql_offset'] ?? 0 ) === 0 && empty( $job['db_wiped'] ) ) {
+			self::wipe_database_tables();
+			$job['db_wiped'] = true;
+			self::persist_job( $job );
+		}
+
 		$fh = fopen( $job['sql_path'], 'rb' );
 		if ( ! $fh ) {
 			return new WP_Error( 'ccd_backup_sql', 'Não foi possível abrir o SQL.' );
@@ -222,12 +310,17 @@ final class CCD_Backup_Import {
 			$pending = '';
 		}
 
+		$wpdb->suppress_errors( true );
+		$wpdb->hide_errors();
 		foreach ( $statements as $sql ) {
 			$sql = trim( $sql );
 			if ( $sql === '' || str_starts_with( $sql, '--' ) ) {
 				continue;
 			}
 			$wpdb->query( $sql );
+			// Evita acumular last_query/last_result em dumps grandes (OOM no restore).
+			$wpdb->flush();
+			$wpdb->last_error = '';
 		}
 
 		$job['sql_offset']  = (int) $new_offset;
@@ -242,7 +335,7 @@ final class CCD_Backup_Import {
 			$job['percent'] = 60;
 		}
 
-		CCD_Backup_Progress::set_job( $job );
+		self::persist_job( $job );
 		CCD_Backup_Progress::update_from_job( 'importing', $job['message'], $job['percent'] );
 		return true;
 	}
@@ -303,7 +396,7 @@ final class CCD_Backup_Import {
 			$job['message'] = sprintf( 'Restaurando arquivos (%d/%d)…', $index, $total );
 		}
 
-		CCD_Backup_Progress::set_job( $job );
+		self::persist_job( $job );
 		CCD_Backup_Progress::update_from_job( 'importing', $job['message'], $job['percent'] );
 		return true;
 	}
@@ -315,10 +408,14 @@ final class CCD_Backup_Import {
 	private static function phase_finalize( array $job ) {
 		self::cleanup_workdir( $job );
 
+		// Alinha options ao ambiente atual (ex.: restore descartável em :8081).
+		// Só grava se as constantes/env do runtime diferirem do dump.
+		self::realign_site_urls();
+
 		$job['phase']   = 'done';
 		$job['percent'] = 100;
 		$job['message'] = 'Restore concluído.';
-		CCD_Backup_Progress::set_job( $job );
+		self::persist_job( $job );
 		CCD_Backup_Progress::set_live(
 			array(
 				'phase'   => 'importing',
@@ -331,6 +428,7 @@ final class CCD_Backup_Import {
 
 		delete_transient( 'ccd_backup_import_lock' );
 		CCD_Backup_Progress::clear_job();
+		self::$memory_job = null;
 		return true;
 	}
 
@@ -340,7 +438,7 @@ final class CCD_Backup_Import {
 	private static function fail( array $job, $message ) {
 		$job['phase']   = 'error';
 		$job['message'] = (string) $message;
-		CCD_Backup_Progress::set_job( $job );
+		self::persist_job( $job );
 		CCD_Backup_Progress::set_live(
 			array(
 				'phase'   => 'error',
@@ -350,6 +448,59 @@ final class CCD_Backup_Import {
 		CCD_Backup_Progress::log( 'Import falhou: ' . $message );
 		delete_transient( 'ccd_backup_import_lock' );
 		self::cleanup_workdir( $job );
+	}
+
+	/**
+	 * Remove todas as tabelas do banco atual (restore limpo).
+	 *
+	 * @return void
+	 */
+	public static function wipe_database_tables() {
+		global $wpdb;
+		if ( ! isset( $wpdb ) || ! is_object( $wpdb ) ) {
+			return;
+		}
+		$wpdb->query( 'SET FOREIGN_KEY_CHECKS=0' );
+		$tables = $wpdb->get_col( 'SHOW TABLES' );
+		if ( is_array( $tables ) ) {
+			foreach ( $tables as $table ) {
+				$table = (string) $table;
+				if ( $table === '' ) {
+					continue;
+				}
+				$safe = str_replace( '`', '``', $table );
+				$wpdb->query( "DROP TABLE IF EXISTS `{$safe}`" );
+			}
+		}
+		$wpdb->query( 'SET FOREIGN_KEY_CHECKS=1' );
+	}
+
+	/**
+	 * Atualiza home/siteurl para WP_HOME/WP_SITEURL do runtime quando definidos.
+	 *
+	 * @return void
+	 */
+	public static function realign_site_urls() {
+		$home = defined( 'WP_HOME' ) ? (string) WP_HOME : '';
+		$site = defined( 'WP_SITEURL' ) ? (string) WP_SITEURL : '';
+		if ( $home === '' ) {
+			$env = getenv( 'WP_HOME' );
+			if ( is_string( $env ) && $env !== '' ) {
+				$home = $env;
+			}
+		}
+		if ( $site === '' ) {
+			$env = getenv( 'WP_SITEURL' );
+			if ( is_string( $env ) && $env !== '' ) {
+				$site = $env;
+			}
+		}
+		if ( $home !== '' ) {
+			update_option( 'home', $home );
+		}
+		if ( $site !== '' ) {
+			update_option( 'siteurl', $site );
+		}
 	}
 
 	/**

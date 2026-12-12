@@ -20,24 +20,30 @@ declare(strict_types=1);
  *   doing_cron: bool,
  *   doing_ajax: bool,
  *   update_post_calls: int,
+ *   update_post_meta_calls: int,
  *   update_option_log: list<string>,
- *   update_term_calls: int
+ *   update_term_calls: int,
+ *   editorial_writes_allow: bool,
+ *   posts: array<int, WP_Post>
  * }
  */
 $GLOBALS['ccd_test'] = array(
-	'options'            => array(),
-	'transients'         => array(),
-	'post_meta'          => array(),
-	'is_admin'           => false,
-	'is_user_logged_in'  => false,
-	'is_feed'            => false,
-	'is_search'          => false,
-	'is_404'             => false,
-	'doing_cron'         => false,
-	'doing_ajax'         => false,
-	'update_post_calls'  => 0,
-	'update_option_log'  => array(),
-	'update_term_calls'  => 0,
+	'options'                 => array(),
+	'transients'              => array(),
+	'post_meta'               => array(),
+	'is_admin'                => false,
+	'is_user_logged_in'       => false,
+	'is_feed'                 => false,
+	'is_search'               => false,
+	'is_404'                  => false,
+	'doing_cron'              => false,
+	'doing_ajax'              => false,
+	'update_post_calls'       => 0,
+	'update_post_meta_calls'  => 0,
+	'update_option_log'       => array(),
+	'update_term_calls'       => 0,
+	'editorial_writes_allow'  => false,
+	'posts'                   => array(),
 );
 
 /**
@@ -45,19 +51,22 @@ $GLOBALS['ccd_test'] = array(
  */
 function ccd_test_reset_state(): void {
 	$GLOBALS['ccd_test'] = array(
-		'options'           => array(),
-		'transients'        => array(),
-		'post_meta'         => array(),
-		'is_admin'          => false,
-		'is_user_logged_in' => false,
-		'is_feed'           => false,
-		'is_search'         => false,
-		'is_404'            => false,
-		'doing_cron'        => false,
-		'doing_ajax'        => false,
-		'update_post_calls' => 0,
-		'update_option_log' => array(),
-		'update_term_calls' => 0,
+		'options'                => array(),
+		'transients'             => array(),
+		'post_meta'              => array(),
+		'is_admin'               => false,
+		'is_user_logged_in'      => false,
+		'is_feed'                => false,
+		'is_search'              => false,
+		'is_404'                 => false,
+		'doing_cron'             => false,
+		'doing_ajax'             => false,
+		'update_post_calls'      => 0,
+		'update_post_meta_calls' => 0,
+		'update_option_log'      => array(),
+		'update_term_calls'      => 0,
+		'editorial_writes_allow' => false,
+		'posts'                  => array(),
 	);
 	if (isset($GLOBALS['wpdb']) && is_object($GLOBALS['wpdb']) && property_exists($GLOBALS['wpdb'], 'db_options')) {
 		$GLOBALS['wpdb']->db_options = array();
@@ -219,6 +228,7 @@ if (!function_exists('get_post_meta')) {
 if (!function_exists('update_post_meta')) {
 	function update_post_meta($post_id, $meta_key, $meta_value, $prev_value = '') {
 		unset($prev_value);
+		$GLOBALS['ccd_test']['update_post_meta_calls']++;
 		$GLOBALS['ccd_test']['post_meta'][(int) $post_id . '|' . (string) $meta_key] = $meta_value;
 		return true;
 	}
@@ -264,6 +274,10 @@ if (!function_exists('get_post')) {
 		unset($output, $filter);
 		if ($post instanceof WP_Post) {
 			return $post;
+		}
+		$id = (int) $post;
+		if ($id > 0 && isset($GLOBALS['ccd_test']['posts'][$id]) && $GLOBALS['ccd_test']['posts'][$id] instanceof WP_Post) {
+			return $GLOBALS['ccd_test']['posts'][$id];
 		}
 		return null;
 	}
@@ -359,6 +373,11 @@ if (!class_exists('WP_Post', false)) {
 		public $post_name = '';
 		public $post_type = 'post';
 		public $post_title = '';
+		public $post_content = '';
+		public $post_excerpt = '';
+		public $post_status = 'publish';
+		public $post_mime_type = '';
+		public $post_parent = 0;
 	}
 }
 if (!function_exists('get_term_by')) {
@@ -484,3 +503,22 @@ if (!function_exists('get_page_by_path')) {
 		return null;
 	}
 }
+if (!function_exists('get_attached_file')) {
+	function get_attached_file($attachment_id, $unfiltered = false) {
+		unset($unfiltered);
+		return '/tmp/attachment-' . (int) $attachment_id . '.jpg';
+	}
+}
+if (!function_exists('wp_is_post_revision')) {
+	function wp_is_post_revision($post) {
+		unset($post);
+		return false;
+	}
+}
+if (!function_exists('wp_is_post_autosave')) {
+	function wp_is_post_autosave($post) {
+		unset($post);
+		return false;
+	}
+}
+

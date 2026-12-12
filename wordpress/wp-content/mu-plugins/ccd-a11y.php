@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '1.9.0';
+		$ver = '2.0.0';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -723,14 +723,41 @@ body.single-post .post-navigation {
 	}
 }
 
-/* Home: tamanho/posicao do tema + negrito e borda */
+/*
+ * Home hero (RF-01/RF-02): fundo escuro + overlay desde o 1o paint,
+ * geometria em rem (nao % do Kirki 80%/40%) e sem translateY pos-paint.
+ * Titulo/subtitulo/imagem Customizer inalterados — so legibilidade/CLS.
+ */
 .header-homepage {
-	position: relative;
+	position: relative !important;
 	isolation: isolate;
+	box-sizing: border-box !important;
+	min-height: 28rem !important;
+	/* Fallback antes da foto: texto branco ja tem contraste AA. */
+	background-color: #0f2433 !important;
+	background-size: cover !important;
+	background-repeat: no-repeat !important;
 }
 .header-homepage::before {
-	content: none !important;
-	display: none !important;
+	content: "" !important;
+	display: block !important;
+	position: absolute !important;
+	inset: 0 !important;
+	z-index: 1 !important;
+	pointer-events: none !important;
+	background:
+		linear-gradient(
+			180deg,
+			rgba(8, 28, 42, 0.62) 0%,
+			rgba(8, 28, 42, 0.78) 100%
+		) !important;
+}
+.header-homepage .header-description,
+.header-homepage .header-description-row,
+.header-homepage .header-content,
+.header-homepage .align-holder {
+	position: relative !important;
+	z-index: 2 !important;
 }
 .header-homepage .header-description {
 	display: block !important;
@@ -741,16 +768,18 @@ body.single-post .post-navigation {
 .header-homepage .header-description-row {
 	display: flex !important;
 	width: 100%;
-	padding-top: 1.25rem !important;
-	padding-bottom: 34% !important;
+	box-sizing: border-box !important;
+	/* Substitui padding % do tema (causa primaria de CLS quando o CSS chega tarde). */
+	padding-top: 5.5rem !important;
+	padding-bottom: 6.5rem !important;
+	min-height: 22rem !important;
 	margin: 0 !important;
 	text-align: inherit !important;
 }
 .header-homepage .header-content,
 .header-homepage .align-holder {
 	display: block !important;
-	/* Uma linha abaixo, sem aumentar a altura do hero. */
-	transform: translateY(4rem);
+	transform: none !important;
 }
 .header-homepage .align-holder.right {
 	text-align: right !important;
@@ -764,6 +793,7 @@ body.single-post .post-navigation {
 	max-width: none !important;
 	margin: 0 0 1.25rem !important;
 	padding: 0 !important;
+	color: #ffffff !important;
 	font-size: 3.5rem !important;
 	font-weight: 700 !important;
 	line-height: 1.14 !important;
@@ -784,6 +814,7 @@ body.single-post .post-navigation {
 	max-width: 36rem !important;
 	margin: 0 0 1.25rem auto !important;
 	padding: 0 !important;
+	color: #ffffff !important;
 	font-size: 1.3rem !important;
 	font-weight: 700 !important;
 	line-height: 1.3 !important;
@@ -800,6 +831,15 @@ body.single-post .post-navigation {
 	margin-right: auto !important;
 }
 @media (max-width: 767px) {
+	.header-homepage {
+		min-height: 32rem !important;
+		background-position: 50% 20% !important;
+	}
+	.header-homepage .header-description-row {
+		padding-top: 6.5rem !important;
+		padding-bottom: 5rem !important;
+		min-height: 26rem !important;
+	}
 	.header-homepage .hero-title,
 	.header-homepage h1.h1-h {
 		font-size: 2.25rem !important;
@@ -1223,7 +1263,7 @@ a:has(> img[src*="Sobre-mim-4"])::after {
 CSS;
 
 		// Fontes self-host via ccd-perf (ccd-fonts). Sem Google Fonts.
-		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '1.9.3' );
+		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.0.0' );
 		wp_enqueue_style( 'ccd-a11y' );
 		wp_add_inline_style( 'ccd-a11y', $css );
 

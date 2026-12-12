@@ -230,6 +230,9 @@ function ccd_seo_sync_yoast_fields( $post_id, $desc, $focus ) {
  * @return bool True se alterou algo.
  */
 function ccd_seo_ensure_post( $post_id, $force = false ) {
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return false;
+	}
 	$post = get_post( (int) $post_id );
 	if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
 		return false;
@@ -339,6 +342,9 @@ function ccd_seo_alt_from_attachment( WP_Post $att ) {
  * @return bool
  */
 function ccd_seo_ensure_attachment_alt( $attachment_id ) {
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return false;
+	}
 	$att = get_post( (int) $attachment_id );
 	if ( ! $att instanceof WP_Post || $att->post_type !== 'attachment' ) {
 		return false;
@@ -361,6 +367,12 @@ function ccd_seo_ensure_attachment_alt( $attachment_id ) {
  * @return array{posts:int,attachments:int}
  */
 function ccd_seo_content_backfill() {
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return array(
+			'posts'       => 0,
+			'attachments' => 0,
+		);
+	}
 	$posts_changed = 0;
 	$q             = new WP_Query(
 		array(
@@ -411,6 +423,9 @@ function ccd_seo_content_backfill() {
  * @return bool True se concluiu todo o acervo.
  */
 function ccd_seo_content_backfill_step( $batch = 40 ) {
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return true;
+	}
 	$state = get_option(
 		'ccd_seo_content_state',
 		array(
@@ -580,6 +595,6 @@ add_action(
 		if ( $desc !== '' && $focus !== '' ) {
 			return;
 		}
-		echo '<div class="notice notice-warning"><p><strong>CCD SEO:</strong> este conteúdo ainda precisa de meta description e/ou focus keyphrase no Yoast. Salve o post para o preenchimento automático ou complete manualmente.</p></div>';
+		echo '<div class="notice notice-warning"><p><strong>CCD SEO:</strong> este conteúdo ainda precisa de meta description e/ou focus keyphrase no Yoast. Complete manualmente no editor (o preenchimento automático está desligado).</p></div>';
 	}
 );

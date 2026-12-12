@@ -298,6 +298,10 @@ function ccd_seo_editorial_slug_was_trashed( $slug ) {
  * @return void
  */
 function ccd_seo_editorial_apply( $force = false ) {
+	// D-1: congelamento — inclusive com $force = true.
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return;
+	}
 	if ( function_exists( 'ccd_migration_option_matches' )
 		? ccd_migration_option_matches( 'ccd_seo_editorial', CCD_SEO_EDITORIAL_VERSION )
 		: get_option( 'ccd_seo_editorial' ) === CCD_SEO_EDITORIAL_VERSION ) {

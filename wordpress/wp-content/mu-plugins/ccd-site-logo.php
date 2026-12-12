@@ -69,7 +69,11 @@ function ccd_site_logo_install() {
 	if ( is_array( $meta ) ) {
 		wp_update_attachment_metadata( $attach_id, $meta );
 	}
-	update_post_meta( $attach_id, '_wp_attachment_image_alt', 'Convivendo com Diabetes' );
+	// Alt só se vazio (não sobrescreve texto editorial já gravado).
+	$current_alt = (string) get_post_meta( $attach_id, '_wp_attachment_image_alt', true );
+	if ( $current_alt === '' ) {
+		update_post_meta( $attach_id, '_wp_attachment_image_alt', 'Convivendo com Diabetes' );
+	}
 
 	set_theme_mod( 'custom_logo', (int) $attach_id );
 

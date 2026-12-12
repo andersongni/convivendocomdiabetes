@@ -108,6 +108,10 @@ function ccd_plugin_hygiene_prune_active_plugins() {
  * @return int Posts alterados.
  */
 function ccd_plugin_hygiene_strip_shortcodes_from_posts() {
+	// D-1: não reescreve post_content sob congelamento editorial.
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return 0;
+	}
 	global $wpdb;
 
 	$ids = $wpdb->get_col(

@@ -72,7 +72,11 @@ function ccd_site_icon_install() {
 			: new WP_Error( 'ccd_icon_attach', 'wp_insert_attachment failed' );
 	}
 
-	update_post_meta( $attach_id, '_wp_attachment_image_alt', 'Convivendo com Diabetes' );
+	// Alt só se vazio (não sobrescreve texto editorial já gravado).
+	$current_alt = (string) get_post_meta( $attach_id, '_wp_attachment_image_alt', true );
+	if ( $current_alt === '' ) {
+		update_post_meta( $attach_id, '_wp_attachment_image_alt', 'Convivendo com Diabetes' );
+	}
 	update_option( 'site_icon', (int) $attach_id );
 
 	if ( function_exists( 'ccd_page_cache_purge_all' ) ) {

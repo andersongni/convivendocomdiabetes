@@ -427,6 +427,10 @@ function ccd_seo_sync_category_term_descriptions() {
  * @return void
  */
 function ccd_seo_boost_apply( $force = false ) {
+	// D-1: congelamento da rotina de escrita — breadcrumbs/filtros runtime ficam.
+	if ( function_exists( 'ccd_editorial_writes_allowed' ) && ! ccd_editorial_writes_allowed() ) {
+		return;
+	}
 	if ( function_exists( 'ccd_migration_option_matches' )
 		? ccd_migration_option_matches( 'ccd_seo_boost', CCD_SEO_BOOST_VERSION )
 		: get_option( 'ccd_seo_boost' ) === CCD_SEO_BOOST_VERSION ) {

@@ -185,6 +185,47 @@ add_action(
 );
 
 /**
+ * Substitui URL do fundo do hero na leitura do Customizer (sem gravar theme_mods).
+ * Evita o PNG ~1.9MiB no atributo style= (descoberta LCP / Load Delay).
+ */
+add_filter(
+	'theme_mod_header_front_page_image',
+	static function ( $url ) {
+		if ( is_admin() || ! function_exists( 'ccd_perf_home_hero_bg_variants' ) ) {
+			return $url;
+		}
+		// Customizer preview deve ver o asset editorial original.
+		if ( is_customize_preview() ) {
+			return $url;
+		}
+		$bg = ccd_perf_home_hero_bg_variants();
+		if ( ! empty( $bg['desktop']['url'] ) ) {
+			return (string) $bg['desktop']['url'];
+		}
+		return $url;
+	},
+	20
+);
+
+add_filter(
+	'theme_mod_header_front_page_image_mobile',
+	static function ( $url ) {
+		if ( is_admin() || ! $url || ! function_exists( 'ccd_perf_home_hero_bg_variants' ) ) {
+			return $url;
+		}
+		if ( is_customize_preview() ) {
+			return $url;
+		}
+		$bg = ccd_perf_home_hero_bg_variants();
+		if ( ! empty( $bg['mobile']['url'] ) ) {
+			return (string) $bg['mobile']['url'];
+		}
+		return $url;
+	},
+	20
+);
+
+/**
  * Critical CSS do hero/header (home): geometria + overlay antes do CSS async do tema.
  * Espelha regras RF-01/RF-02 do ccd-a11y sem carregar o tema inteiro.
  */

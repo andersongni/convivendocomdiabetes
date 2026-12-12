@@ -282,10 +282,16 @@ function ccd_perf_async_style_tag( $html, $handle ) {
 		return $html;
 	}
 	/*
-	 * Home: critical CSS (ccd-hero-critical) cobre geometria/overlay do hero.
-	 * Mantemos async do style.min/bundle para nao inflar Render Delay do LCP;
-	 * CLS fica protegido pelo critical + overrides do ccd-a11y.
+	 * Home: nao deferir CSS de layout do header — sem isso o CLS lab volta ~1.8
+	 * (medido). Bundles (theme.bundle) seguem async; critical CSS + style.min
+	 * blocking estabilizam o hero. LCP mobile restante = BG CSS + throttling.
 	 */
+	if ( function_exists( 'is_front_page' ) && is_front_page() ) {
+		$keep_blocking = array( 'mesmerize-style', 'mesmerize-parent', 'empowerwp-style' );
+		if ( in_array( (string) $handle, $keep_blocking, true ) ) {
+			return $html;
+		}
+	}
 	$async_handles = array(
 		'mesmerize-parent',
 		'mesmerize-style',

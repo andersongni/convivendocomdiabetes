@@ -1,0 +1,14 @@
+# Ajuste conforme o projeto. Objetivo: reduzir ruído de contexto sem esconder código-fonte.
+# NÃO ignore temas, plugins próprios nem a pasta docs/ deste pacote.
+node_modules/
+vendor/
+.git/
+*.log
+wp-content/uploads/
+wp-content/cache/
+wp-content/upgrade/
+wp-content/backup*/
+*.sql
+*.sql.gz
+*.zip
+*.tar.gz

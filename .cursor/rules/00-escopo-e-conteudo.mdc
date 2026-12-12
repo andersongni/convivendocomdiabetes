@@ -1,0 +1,14 @@
+---
+description: Escopo do projeto e proibição de alterar conteúdo editorial
+alwaysApply: true
+---
+
+# Escopo e conteúdo
+
+- O trabalho é somente desenvolvimento do site: código, templates, tema filho, plugin próprio, componentes, busca, navegação, formulários, acessibilidade técnica, performance, SEO técnico, segurança e infraestrutura.
+- Nunca altere textos, títulos, datas, resumos gravados ou corpo de posts e páginas, nem o banco de conteúdo.
+- Se um requisito precisar de texto novo, crie o campo/componente e registre a pendência para o editor. Não invente conteúdo.
+- Se uma tarefa parecer exigir mudança editorial, pare, explique o conflito e aguarde decisão.
+- Trabalhe somente no ambiente local, em branch local. O Railway é produção: sem deploy, sem acesso de escrita, sem sincronização para produção e sem push que acione o pipeline de produção.
+- Antes de mudanças em vários arquivos, apresente plano e aguarde aprovação.
+- Ao final de cada tarefa, revise o diff e confirme explicitamente que nenhum conteúdo editorial mudou.

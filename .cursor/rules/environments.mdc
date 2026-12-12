@@ -5,6 +5,11 @@ alwaysApply: true
 
 # Ambientes (CCD)
 
+## Regra temporária da jornada atual — somente local
+
+Até o cliente aprovar expressamente o fim da jornada, **toda alteração é somente no ambiente local**. Nesta fase é proibido promover para produção: sem push/PR para a `main`, sem merge na `main`, sem deploy e sem acesso de escrita ao Railway, ainda que o fluxo normal descrito abaixo preveja promoção após validação local. A publicação final será uma etapa separada, com aprovação expressa.
+
+
 ## Escopo de trabalho
 
 1. **Desenvolver e validar no localhost** (`docker compose`, `http://localhost:8080`).

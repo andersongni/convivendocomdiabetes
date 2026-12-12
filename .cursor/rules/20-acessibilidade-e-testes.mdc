@@ -1,0 +1,15 @@
+---
+description: Acessibilidade, responsividade e verificação
+alwaysApply: true
+---
+
+# Acessibilidade e testes
+
+- Meta: WCAG 2.2 AA nos componentes alterados.
+- Contraste mínimo AA, foco visível, ordem de tabulação lógica e operação completa por teclado nos elementos interativos.
+- Alvos de toque com pelo menos 44x44px em mobile.
+- Não dependa só de cor para transmitir informação. Rótulos acessíveis em botões de ícone, popup e paginação.
+- Respeite `prefers-reduced-motion` em animações e transições novas.
+- Teste em 360px, tablet e desktop; verifique que hero e CTA principal cabem na primeira dobra do celular.
+- Rode testes/linters existentes. Sem testes no projeto, faça verificação manual registrada: páginas afetadas, navegadores, teclado, contraste e critérios de aceite do RF/RNF.
+- Performance: meça linha de base antes e depois nas páginas alteradas; não afirme melhoria sem medição.

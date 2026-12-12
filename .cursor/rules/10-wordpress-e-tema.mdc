@@ -1,0 +1,16 @@
+---
+description: Convenções técnicas para tema, templates e plugins
+globs: ["**/*.php", "**/*.css", "**/*.scss", "**/*.js", "**/*.ts", "**/*.json"]
+alwaysApply: false
+---
+
+# Tema, templates e plugins
+
+- Não edite tema pai, núcleo do CMS nem plugins de terceiros. Use tema filho, plugin próprio, hooks e filtros.
+- Antes de criar um arquivo, procure o template/componente existente e reutilize o padrão do projeto.
+- Escape saídas, sanitize entradas e use nonces/capacidades em formulários e ações administrativas, conforme as convenções da plataforma.
+- Enfileire CSS/JS pelo mecanismo oficial da plataforma, com dependências e versão declaradas. Nada de scripts soltos no rodapé sem justificativa.
+- Imagens: declare dimensões, use tamanhos responsivos e lazy-load abaixo da dobra; a imagem principal do hero deve ser priorizada.
+- Qualquer mudança de URL exige redirect 301, atualização de links internos gerados por template e registro na tarefa da sprint.
+- Não instale plugins/dependências novos sem justificar necessidade, custo de manutenção e alternativa sem dependência.
+- Mantenha compatibilidade com o editor de blocos/conteúdo existente: templates exibem o conteúdo, não o reescrevem.

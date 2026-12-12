@@ -1,0 +1,7 @@
+#!/bin/sh
+# Sprint 0.5 / jornada local: recusa qualquer push até a publicação final aprovada.
+# Ativar com: git config core.hooksPath .githooks
+echo "PUSH BLOQUEADO: branch local da jornada (Sprint 0.5)." >&2
+echo "Nenhum push para origin até o cliente aprovar a publicação final." >&2
+echo "Para emergências locais apenas (não use na jornada): remova core.hooksPath e remote.origin.pushurl." >&2
+exit 1

@@ -64,7 +64,14 @@ RUN set -eux; \
   test -f /var/www/html/wp-content/ccd-health-ok.txt || printf 'ok\n' > /var/www/html/wp-content/ccd-health-ok.txt; \
   sed 's/\r$//' /tmp/ccdready.php > /var/www/html/ccdready.php; \
   rm -f /tmp/ccdready.php; \
-  chown -R www-data:www-data /var/www/html
+  chown -R www-data:www-data /var/www/html; \
+  # pt_BR packs are gitignored under wordpress/.gitignore (wp-content/*).
+  # Install from wordpress.org at build so staging/prod images ship with locale UI.
+  wp --allow-root --path=/var/www/html language core install pt_BR || true; \
+  wp --allow-root --path=/var/www/html language plugin install noptin pt_BR || true; \
+  wp --allow-root --path=/var/www/html language theme install empowerwp pt_BR || true; \
+  wp --allow-root --path=/var/www/html language theme install mesmerize pt_BR || true; \
+  chown -R www-data:www-data /var/www/html/wp-content/languages || true
 
 ENV PORT=80
 

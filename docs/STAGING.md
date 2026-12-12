@@ -51,11 +51,48 @@ Comportamento (`ccd-staging-safe-mode.php`):
 
 ## Dados sanitizados
 
-- Fonte: dump local → schema throwaway → DELETE usuários/comentários/assinantes/transients/opções de integração → REPLACE de URLs técnicas → dump.
-- Contagens típicas pós-sanitização: users 0 (+ admin staging inserido depois), comments 0, noptin_subscribers 0, posts publish ~188, options ~556.
+Pipeline canônico (recriação futura):
+
+1. Dump local → schema throwaway `ccd_stg_sanitize`.
+2. `scripts/staging/sanitize-staging-db.sh` + `scripts/staging/sanitize-staging-apply.php` (**serialize-safe**; sem `SQL REPLACE` em `option_value`).
+3. Import no MySQL de staging + mídia via volume + (se necessário) pacotes `pt_BR` / apply de apresentação.
+4. Admin de staging via `WP_ADMIN_*` **ou** autor de exibição `Beatriz Libonati` / `beatriz@staging.invalid` (senha aleatória, não compartilhada).
+
+### Opções / dados copiados (apresentação pública)
+
+| Grupo | Exemplos (nomes) | Motivo |
+|-------|------------------|--------|
+| Tema / Customizer | `theme_mods_empowerwp`, `theme_mods_mesmerize` | Menu locations, hero, topbar, overlays, onda/separators, botões |
+| Widgets | `sidebars_widgets`, `widget_*` | Barras e blocos de layout |
+| CSS | `simple_css` | CSS legado de apresentação |
+| Locale / tempo | `WPLANG`, `date_format`, `time_format`, `gmt_offset`, `timezone_string`, `start_of_week` | UI e datas em pt-BR |
+| Frente | `show_on_front`, `page_on_front`, `page_for_posts`, `permalink_structure`, `posts_per_page` | Home / blog |
+| Identidade pública | `blogname`, `blogdescription` | Título do site (não é corpo editorial de posts) |
+| Noptin (público) | flags/schema/`noptin_options` **sem** e-mails/API/cookies/logs | Aparência do formulário; sem lista nem envio |
+
+### Removidos / nunca copiados
+
+| Grupo | Motivo |
+|-------|--------|
+| `wp_users` / `wp_usermeta` de produção | Senhas e e-mails reais |
+| Comentários, assinantes Noptin, logs de e-mail, Action Scheduler | PII / filas reais |
+| `admin_email`, SMTP, OAuth, tokens, reCAPTCHA, `ccd_backup*`, `wpforms_*`, `wp_mail_smtp*` | Segredos / integração real |
+| `noptin_logged_messages`, opções `*subscriber*`, API keys | PII / credenciais |
+| Transients / `cron` / `rewrite_rules` | Regeneráveis; evitam estado sujo |
+
+**Proibido:** `SQL REPLACE` (ou replace linha a linha em dump) sobre `option_value` serializado — isso corrompeu `theme_mods_empowerwp` (len ~37) na 1ª seed e removeu menu/hero/banners. Scripts CJS/`_tmp` antigos de replace em dump estão **deprecated** por esse motivo.
+
+- Contagens típicas pós-sanitização: users ≥1 (autor/admin staging), comments 0, noptin_subscribers 0, posts publish ~188; `theme_mods_empowerwp` deve permanecer com dezenas de chaves e `nav_menu_locations`.
 - Checksums editoriais **antes** da sanitização = snapshot `backup-local-20261211-2355` (inalterados no DB local principal).
 - Mídia: upload seletivo para `staging-uploads-1g` via `railway volume files` (requer chave SSH registrada no Railway).
+- Idioma: packs `pt_BR` não vão no Git (`wordpress/.gitignore`); a imagem instala via `wp language …` no `Dockerfile`. Em emergência, tarball local → volume → extract em `wp-content/languages`.
 - **Não** usar `scripts/sync-local-to-railway.ps1` (caminho histórico de produção).
+
+### Noptin / popup no staging
+
+- Sem lista real, sem SMTP, sem gravar assinantes (tabelas truncadas + safe-mode de e-mail).
+- **Diferença intencional:** o popup/formulário Noptin fica **desligado** no staging (`post_status=draft` no CPT + filtros em `ccd-staging-safe-mode.php`). Motivo: após a sanitização as opções públicas não reconstituem o copy pt-BR do local com segurança (caía no default EN “JOIN OUR NEWSLETTER”) e qualquer submit poderia gravar e-mail no DB.
+- Opções públicas Noptin (flags/schema) podem existir no dump; o front não exibe o opt-in.
 
 ## Custos (ordem de grandeza)
 

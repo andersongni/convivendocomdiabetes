@@ -48,7 +48,104 @@ add_action(
 );
 
 /**
- * Preload LCP (foto da home) + hint de fonte critica.
+ * Primeiro arquivo legivel em uploads (relativos), ou string vazia.
+ *
+ * @param string[] $rels Caminhos relativos a basedir.
+ * @return array{rel:string,url:string,abs:string}|null
+ */
+function ccd_perf_first_upload( array $rels ) {
+	$upload = wp_upload_dir( null, false );
+	if ( empty( $upload['baseurl'] ) || empty( $upload['basedir'] ) ) {
+		return null;
+	}
+	$basedir = trailingslashit( (string) $upload['basedir'] );
+	$baseurl = trailingslashit( (string) $upload['baseurl'] );
+	foreach ( $rels as $rel ) {
+		$rel = ltrim( str_replace( '\\', '/', (string) $rel ), '/' );
+		if ( $rel === '' || str_contains( $rel, '..' ) ) {
+			continue;
+		}
+		$abs = $basedir . $rel;
+		if ( is_readable( $abs ) && filesize( $abs ) > 0 ) {
+			return array(
+				'rel' => $rel,
+				'abs' => $abs,
+				'url' => $baseurl . $rel,
+			);
+		}
+	}
+	return null;
+}
+
+/**
+ * Variante menor ja existente do fundo do hero (sem gravar theme_mods).
+ *
+ * @return array{desktop:?array,mobile:?array}
+ */
+function ccd_perf_home_hero_bg_variants() {
+	return array(
+		// Preferir JPEG/resized no lugar do PNG ~1.9MiB do Customizer.
+		'desktop' => ccd_perf_first_upload(
+			array(
+				'2022/08/Inicial-1-1024x683.jpg',
+				'2022/08/Inicial-1-768x512.jpg',
+				'2022/08/Inicial-1.jpg',
+				'2022/08/Inicial-1.png',
+			)
+		),
+		// Customizer aponta .png inexistente (301→jpg); usar jpg direto.
+		'mobile'  => ccd_perf_first_upload(
+			array(
+				'2022/08/Design-sem-nome-26.jpg',
+				'2022/08/Design-sem-nome-26-250x300.png',
+				'2022/08/Design-sem-nome-26.png',
+			)
+		),
+	);
+}
+
+/**
+ * URL da foto LCP do conteudo da home (alinhada ao rewrite WebP).
+ *
+ * @return array{url:string,w:?int,h:?int}|null
+ */
+function ccd_perf_home_content_lcp() {
+	$pick = ccd_perf_first_upload(
+		array(
+			'2022/07/INICIAL.webp',
+			'2022/07/INICIAL.jpg',
+			'2022/07/INICIAL.png',
+		)
+	);
+	if ( ! $pick ) {
+		return null;
+	}
+	$url = $pick['url'];
+	if ( preg_match( '/\.(jpe?g|png)$/i', $pick['abs'] ) ) {
+		$webp = ccd_perf_ensure_webp( $pick['abs'] );
+		if ( is_string( $webp ) && $webp !== '' ) {
+			$upload = wp_upload_dir( null, false );
+			$rel    = ltrim( str_replace( '\\', '/', substr( $webp, strlen( (string) $upload['basedir'] ) ) ), '/' );
+			$url    = trailingslashit( (string) $upload['baseurl'] ) . $rel;
+			$pick['abs'] = $webp;
+		}
+	}
+	$w = null;
+	$h = null;
+	$size = @getimagesize( $pick['abs'] );
+	if ( is_array( $size ) ) {
+		$w = (int) $size[0];
+		$h = (int) $size[1];
+	}
+	return array(
+		'url' => $url,
+		'w'   => $w,
+		'h'   => $h,
+	);
+}
+
+/**
+ * Preload fonte + hero BG (desktop/mobile) + LCP do conteudo (INICIAL).
  */
 add_action(
 	'wp_head',
@@ -61,21 +158,28 @@ add_action(
 		if ( ! is_front_page() ) {
 			return;
 		}
-		$upload = wp_upload_dir( null, false );
-		if ( empty( $upload['baseurl'] ) || empty( $upload['basedir'] ) ) {
-			return;
+
+		$bg = ccd_perf_home_hero_bg_variants();
+		if ( ! empty( $bg['desktop']['url'] ) ) {
+			$desktop = (string) $bg['desktop']['url'];
+			$mobile  = ! empty( $bg['mobile']['url'] ) ? (string) $bg['mobile']['url'] : $desktop;
+			// Preload responsivo: mobile e desktop usam o mesmo asset escolhido por media.
+			echo '<link rel="preload" as="image" href="' . esc_url( $mobile ) . '" media="(max-width: 767px)" fetchpriority="high">' . "\n";
+			echo '<link rel="preload" as="image" href="' . esc_url( $desktop ) . '" media="(min-width: 768px)" fetchpriority="high">' . "\n";
+			// CSS: servir variante menor sem alterar theme_mods / Customizer.
+			echo '<style id="ccd-hero-bg-variants">'
+				. '.header-homepage{background-image:url(' . esc_url( $desktop ) . ')!important;}'
+				. '@media screen and (max-width:767px){'
+				. '.header-homepage.custom-mobile-image:not(.header-slide),'
+				. '.custom-mobile-image:not(.header-slide){background-image:url(' . esc_url( $mobile ) . ')!important;}'
+				. '}'
+				. '</style>' . "\n";
 		}
-		$rel  = '2022/07/INICIAL.webp';
-		$abs  = trailingslashit( (string) $upload['basedir'] ) . $rel;
-		if ( ! is_readable( $abs ) ) {
-			$rel = '2022/07/INICIAL.jpg';
-			$abs = trailingslashit( (string) $upload['basedir'] ) . $rel;
+
+		$lcp = ccd_perf_home_content_lcp();
+		if ( $lcp && ! empty( $lcp['url'] ) ) {
+			echo '<link rel="preload" as="image" href="' . esc_url( $lcp['url'] ) . '" fetchpriority="high">' . "\n";
 		}
-		if ( ! is_readable( $abs ) ) {
-			return;
-		}
-		$url = trailingslashit( (string) $upload['baseurl'] ) . $rel;
-		echo '<link rel="preload" as="image" href="' . esc_url( $url ) . '" fetchpriority="high">' . "\n";
 	},
 	2
 );
@@ -291,7 +395,11 @@ add_action(
 
 		$styles     = ccd_perf_strip_noptin_assets( false );
 		$scripts    = ccd_perf_strip_noptin_assets( true );
+		// Home: atrasa assets do popup para o hero pintar antes (sem mudar regras Noptin no banco).
 		$timeout_ms = ccd_perf_needs_noptin_now() ? 1800 : 5000;
+		if ( function_exists( 'is_front_page' ) && is_front_page() ) {
+			$timeout_ms = 10000;
+		}
 
 		if ( ! $styles ) {
 			$styles[] = content_url( 'plugins/newsletter-optin-box/includes/assets/css/frontend.css' );
@@ -313,7 +421,7 @@ add_action(
 			}
 		}
 
-		wp_register_script( 'ccd-noptin-lazy', false, array(), '1.3.0', true );
+		wp_register_script( 'ccd-noptin-lazy', false, array(), '1.4.0', true );
 		wp_enqueue_script( 'ccd-noptin-lazy' );
 		wp_add_inline_script(
 			'ccd-noptin-lazy',
@@ -532,15 +640,22 @@ function ccd_perf_rewrite_img_html( $html ) {
 		'/<img\b[^>]*>/i',
 		static function ( $m ) {
 			$tag = $m[0];
-			// Avatar Noptin / Bia full-res → versao 288.
-			if ( preg_match( '#/uploads/2022/07/Bia-2-2\.(jpe?g|png|webp)#i', $tag ) ) {
+			// Avatar Noptin / Bia full-res → versao 288 + dims (CLS/unsized).
+			if ( preg_match( '#/uploads/2022/07/Bia-2-2#i', $tag ) ) {
 				$small = ccd_perf_ensure_bia_avatar_small( 288 );
 				if ( $small ) {
 					$upload = wp_upload_dir( null, false );
 					$rel    = ltrim( str_replace( '\\', '/', substr( $small, strlen( (string) $upload['basedir'] ) ) ), '/' );
 					$url    = trailingslashit( (string) $upload['baseurl'] ) . $rel;
-					$tag    = preg_replace( '/\ssrc=(["\'])[^"\']+\1/i', ' src="' . esc_url( $url ) . '"', $tag, 1 );
+					if ( preg_match( '/\ssrc=(["\'])[^"\']+\1/i', $tag ) ) {
+						$tag = preg_replace( '/\ssrc=(["\'])[^"\']+\1/i', ' src="' . esc_url( $url ) . '"', $tag, 1 );
+					} else {
+						$tag = preg_replace( '/<img\b/i', '<img src="' . esc_url( $url ) . '"', $tag, 1 );
+					}
 				}
+				$tag = preg_replace( '/\swidth=(["\'])[^"\']*\1/i', '', $tag );
+				$tag = preg_replace( '/\sheight=(["\'])[^"\']*\1/i', '', $tag );
+				$tag = preg_replace( '/<img\b/i', '<img width="72" height="72"', $tag, 1 );
 			}
 			if ( preg_match( '/\ssrc=(["\'])([^"\']+)\1/i', $tag, $sm ) ) {
 				$new = ccd_perf_url_to_webp( $sm[2] );
@@ -594,6 +709,33 @@ function ccd_perf_rewrite_img_html( $html ) {
 add_filter( 'the_content', 'ccd_perf_rewrite_img_html', 20 );
 add_filter( 'post_thumbnail_html', 'ccd_perf_rewrite_img_html', 20 );
 add_filter( 'get_custom_logo', 'ccd_perf_rewrite_img_html', 20 );
+
+/**
+ * Captura markup do popup Noptin (fora de the_content) para dims do avatar.
+ *
+ * @param string $html Buffer HTML.
+ * @return string
+ */
+function ccd_perf_buffer_img_dims( $html ) {
+	if ( ! is_string( $html ) || $html === '' || stripos( $html, '<img' ) === false ) {
+		return $html;
+	}
+	return ccd_perf_rewrite_img_html( $html );
+}
+
+add_action(
+	'template_redirect',
+	static function () {
+		if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return;
+		}
+		if ( is_feed() || is_robots() || is_trackback() ) {
+			return;
+		}
+		ob_start( 'ccd_perf_buffer_img_dims' );
+	},
+	0
+);
 
 /**
  * One-shot: WebP LCP + avatar Bia 288px.

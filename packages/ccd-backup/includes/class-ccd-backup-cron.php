@@ -56,6 +56,10 @@ final class CCD_Backup_Cron {
 		$hook = CCD_BACKUP_SYNC_CRON;
 		wp_clear_scheduled_hook( $hook );
 
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return;
+		}
+
 		$settings = CCD_Backup_Settings::get();
 		if ( ! $settings['enable'] || ! CCD_Backup_Settings::is_connected() ) {
 			return;
@@ -87,6 +91,10 @@ final class CCD_Backup_Cron {
 	}
 
 	public static function maybe_align_sync_cron() {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			wp_clear_scheduled_hook( CCD_BACKUP_SYNC_CRON );
+			return;
+		}
 		$settings = CCD_Backup_Settings::get();
 		if ( ! $settings['enable'] || ! CCD_Backup_Settings::is_connected() ) {
 			return;

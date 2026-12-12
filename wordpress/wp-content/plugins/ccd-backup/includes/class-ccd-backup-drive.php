@@ -83,6 +83,9 @@ final class CCD_Backup_Drive {
 	 * @return string|WP_Error
 	 */
 	public static function oauth_authorize_url() {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return new WP_Error( 'ccd_backup_drive_disabled', 'Google Drive desativado neste ambiente local.' );
+		}
 		$settings = CCD_Backup_Settings::get();
 		$secret   = CCD_Backup_Crypto::client_secret();
 		if ( $settings['client_id'] === '' || $secret === '' ) {
@@ -391,6 +394,9 @@ final class CCD_Backup_Drive {
 	 * @return string|WP_Error Drive file id
 	 */
 	public static function upload_file( $token, $file, $folder_id ) {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return new WP_Error( 'ccd_backup_drive_disabled', 'Google Drive desativado neste ambiente local.' );
+		}
 		$size = filesize( $file );
 		if ( ! $size ) {
 			return new WP_Error( 'ccd_backup_size', 'Não foi possível ler o tamanho do arquivo.' );
@@ -493,6 +499,9 @@ final class CCD_Backup_Drive {
 	 * @param int    $keep
 	 */
 	public static function rotate_backups( $token, $folder_id, $keep ) {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return new WP_Error( 'ccd_backup_drive_disabled', 'Google Drive desativado neste ambiente local.' );
+		}
 		$keep = max( 0, (int) $keep );
 		if ( $keep <= 0 ) {
 			return true;
@@ -712,6 +721,9 @@ final class CCD_Backup_Drive {
 	 * @return true|WP_Error
 	 */
 	public static function sync_plugin_bundle( $token, $parent_folder_id = null, $force = false ) {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return new WP_Error( 'ccd_backup_drive_disabled', 'Google Drive desativado neste ambiente local.' );
+		}
 		if ( $token === '' ) {
 			return new WP_Error( 'ccd_backup_token', 'Token ausente.' );
 		}
@@ -827,6 +839,9 @@ final class CCD_Backup_Drive {
 	 * @return true|WP_Error
 	 */
 	public static function upload_and_finalize( $file ) {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return new WP_Error( 'ccd_backup_drive_disabled', 'Google Drive desativado neste ambiente local.' );
+		}
 		if ( ! is_readable( $file ) ) {
 			return new WP_Error( 'ccd_backup_missing', 'Arquivo de backup não encontrado.' );
 		}
@@ -893,6 +908,9 @@ final class CCD_Backup_Drive {
 	 * @return true|WP_Error
 	 */
 	public static function sync_pending_backups() {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			return true;
+		}
 		$settings = CCD_Backup_Settings::get();
 		if ( ! $settings['enable'] || ! CCD_Backup_Settings::is_connected() ) {
 			return true;
@@ -968,6 +986,10 @@ final class CCD_Backup_Drive {
 	 * @param string $file Absolute path to finished backup.
 	 */
 	public static function on_export_done( $file ) {
+		if ( ! CCD_Backup_Settings::drive_allowed() ) {
+			CCD_Backup_Progress::log( 'Export concluído. Google Drive desativado neste ambiente — arquivo permanece só local.' );
+			return;
+		}
 		$settings = CCD_Backup_Settings::get();
 		if ( ! $settings['enable'] || ! CCD_Backup_Settings::is_connected() ) {
 			CCD_Backup_Progress::log( 'Export concluído, mas o Google Drive não está vinculado.' );

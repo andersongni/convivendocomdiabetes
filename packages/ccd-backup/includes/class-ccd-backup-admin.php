@@ -135,6 +135,12 @@ final class CCD_Backup_Admin {
 
 			<?php self::notices(); ?>
 
+			<?php if ( ! CCD_Backup_Settings::drive_allowed() ) : ?>
+				<div class="notice notice-warning inline">
+					<p><strong>Google Drive desativado neste ambiente.</strong> Exports ficam apenas locais (safe-mode / localhost). Nenhum upload, sync, OAuth ou cron de Drive será executado.</p>
+				</div>
+			<?php endif; ?>
+
 			<div id="ccd-backup-progress" class="<?php echo esc_attr( $prog_class ); ?>" <?php echo ( $prog_active || $prog_phase === 'error' ) ? '' : 'hidden'; ?>>
 				<div class="ccd-bk__progress-head">
 					<strong id="ccd-backup-progress-title"><?php echo esc_html( $prog_title ); ?></strong>

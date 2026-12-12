@@ -101,6 +101,64 @@ final class CCD_Backup_Settings {
 	}
 
 	/**
+	 * Flag de ambiente (Compose / getenv), true para 1|true|yes.
+	 *
+	 * @param string $name
+	 * @return bool
+	 */
+	public static function env_flag( $name ) {
+		$raw = getenv( $name );
+		if ( $raw === false || $raw === '' ) {
+			$raw = isset( $_ENV[ $name ] ) ? (string) $_ENV[ $name ] : '';
+		}
+		$raw = strtolower( trim( (string) $raw ) );
+		return ( $raw === '1' || $raw === 'true' || $raw === 'yes' );
+	}
+
+	/**
+	 * Home URL é loopback/local.
+	 *
+	 * @return bool
+	 */
+	public static function home_is_local() {
+		$home = getenv( 'WP_HOME' );
+		if ( ! is_string( $home ) || $home === '' ) {
+			$home = isset( $_ENV['WP_HOME'] ) ? (string) $_ENV['WP_HOME'] : '';
+		}
+		if ( $home === '' && function_exists( 'home_url' ) ) {
+			$home = home_url( '/' );
+		}
+		$host = function_exists( 'wp_parse_url' )
+			? wp_parse_url( (string) $home, PHP_URL_HOST )
+			: parse_url( (string) $home, PHP_URL_HOST );
+		if ( ! is_string( $host ) || $host === '' ) {
+			return false;
+		}
+		$host = strtolower( $host );
+		return ( $host === 'localhost' || $host === '127.0.0.1' || $host === '::1' );
+	}
+
+	/**
+	 * Google Drive permitido neste ambiente?
+	 *
+	 * Retorna false quando:
+	 * - CCD_BACKUP_DRIVE_DISABLE está ativo, ou
+	 * - variável explícita local (CCD_LOCAL_SAFE_MODE) + URL localhost/127.0.0.1.
+	 * Não depende apenas de wp_get_environment_type().
+	 *
+	 * @return bool
+	 */
+	public static function drive_allowed() {
+		if ( self::env_flag( 'CCD_BACKUP_DRIVE_DISABLE' ) ) {
+			return false;
+		}
+		if ( self::env_flag( 'CCD_LOCAL_SAFE_MODE' ) && self::home_is_local() ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * @return array<string,bool>
 	 */
 	public static function include_flags() {

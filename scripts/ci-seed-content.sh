@@ -123,22 +123,13 @@ for i in 1 2 3 4 5; do
   fi
 done
 
-echo "[ci-seed] sync SEO boost/editorial via WP-CLI (nunca via GET /)..."
-"${WP[@]}" option delete ccd_seo_boost >/dev/null 2>&1 || true
-"${WP[@]}" option delete ccd_seo_editorial >/dev/null 2>&1 || true
+echo "[ci-seed] SEO migrations congeladas (D-1) — metas setadas explicitamente abaixo..."
 "${WP[@]}" option delete ccd_category_urls >/dev/null 2>&1 || true
-"${WP[@]}" eval '
-if ( function_exists( "ccd_seo_boost_apply" ) ) {
-  ccd_seo_boost_apply( true );
-}
-if ( function_exists( "ccd_seo_editorial_apply" ) ) {
-  ccd_seo_editorial_apply( true );
-}
-' >/dev/null
+# Não chamar ccd_seo_*_apply(true): force também é noop sob ccd_editorial_writes_allowed().
 "${WP[@]}" rewrite structure '/%postname%/' --hard >/dev/null 2>&1 || true
 "${WP[@]}" rewrite flush --hard >/dev/null 2>&1 || true
 
-# Reinsere _wp_old_slug DEPOIS do purge do ensure — testa filtros block_old_slug / guess_404.
+# Reinsere _wp_old_slug — testa filtros block_old_slug / guess_404.
 echo "[ci-seed] reintroduz old-slug conflitante (diabetes)..."
 "${WP[@]}" post meta update "${POST_ID}" _wp_old_slug diabetes >/dev/null 2>&1 || true
 

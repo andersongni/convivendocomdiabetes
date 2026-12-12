@@ -164,7 +164,7 @@ if [ "${after_front}" != "|" ]; then
 fi
 echo "[ci-stampede] front nao claimou options (OK)"
 
-echo "[ci-stampede] migracao explicita via WP-CLI (force=true)..."
+echo "[ci-stampede] force=true sob freeze editorial tambem deve ser noop..."
 cli_vals="$("${WP[@]}" eval '
 if ( function_exists( "ccd_seo_boost_apply" ) ) {
   ccd_seo_boost_apply( true );
@@ -174,12 +174,13 @@ if ( function_exists( "ccd_seo_editorial_apply" ) ) {
 }
 echo (string) get_option( "ccd_seo_boost", "" ), "|", (string) get_option( "ccd_seo_editorial", "" );
 ')"
-echo "[ci-stampede] apos CLI force: boost|editorial=${cli_vals}"
-bo="${cli_vals%%|*}"
-ed="${cli_vals#*|}"
-test -n "${ed}"
-test -n "${bo}"
+echo "[ci-stampede] apos CLI force (esperado vazio): boost|editorial=${cli_vals}"
+if [ "${cli_vals}" != "|" ]; then
+  echo "[ci-stampede] FAIL: force claimou options sob freeze (boost|editorial='${cli_vals}')"
+  exit 1
+fi
+echo "[ci-stampede] force nao claimou options (OK — D-1)"
 
-hammer "front-after-migrate"
+hammer "front-after-freeze-force"
 
 echo "[ci-stampede] OK"

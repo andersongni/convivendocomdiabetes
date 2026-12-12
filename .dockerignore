@@ -13,6 +13,11 @@ dump-database.sql
 *.md
 .env
 .env.*
+secrets/
+local-snapshots/
+local-baseline-raw/
+backup-local*
+*.ccdbackup
 scripts/migration/
 wordpress/wp-config.php
 wordpress/wp-content/uploads
@@ -24,6 +29,8 @@ wordpress/wp-content/wflogs
 wordpress/wp-content/updraft
 wordpress/wp-content/w3tc-config
 wordpress/wp-content/wp-cache-config.php
+wordpress/wp-content/ccd-backups
+wordpress/wp-content/ccd-mail-log
 
 # Deny-list: plugins aposentados. Nao reintroduzir no repo sem revisao.
 # (Mesmo ausentes no git, mantemos o bloqueio na imagem de producao.)

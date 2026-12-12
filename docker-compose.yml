@@ -14,7 +14,7 @@ services:
       - db_data:/var/lib/mysql
       - ./dump-database.sql:/docker-entrypoint-initdb.d/01-dump.sql:ro
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     command: --max_allowed_packet=256M --innodb_buffer_pool_size=512M
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
@@ -44,8 +44,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     env_file:
       - .env
     environment:
@@ -56,6 +58,8 @@ services:
       WP_HOME: ${WP_HOME:-http://localhost:8080}
       WP_SITEURL: ${WP_SITEURL:-http://localhost:8080}
       WP_ENVIRONMENT_TYPE: local
+      CCD_LOCAL_SAFE_MODE: ${CCD_LOCAL_SAFE_MODE:-1}
+      CCD_LOCAL_MAILPIT: ${CCD_LOCAL_MAILPIT:-1}
       CCD_RECAPTCHA_SITE_KEY: ${CCD_RECAPTCHA_SITE_KEY:-}
       CCD_RECAPTCHA_SECRET_KEY: ${CCD_RECAPTCHA_SECRET_KEY:-}
       CCD_BACKUP_CLIENT_ID: ${CCD_BACKUP_CLIENT_ID:-}
@@ -77,7 +81,7 @@ services:
       - ./scripts/ccd-persist-to-host.sh:/usr/local/bin/ccd-persist-to-host.sh:ro
       - ./docker/opcache-local.ini:/usr/local/etc/php/conf.d/opcache-local.ini:ro
       - ./docker/session-harden.ini:/usr/local/etc/php/conf.d/session-harden.ini:ro
-      - ./docker/apache-performance.conf:/etc/apache2/conf-available/performance.conf:ro
+      - ./docker/apache-performance.conf:/usr/local/etc/apache2/conf-available/performance.conf:ro
       # Host RW: sync host↔volume + persist apos update no WP Admin
       - ./wordpress:/host-wordpress
       - wp_content:/var/www/html/wp-content
@@ -86,8 +90,20 @@ services:
       # Credencial Google Drive (opcional; so leitura)
       - ./secrets:/run/secrets:ro
 
-  # Dispara WP-Cron (DISABLE_WP_CRON=true no wp-config). Necessário p/ agendamento CCD Backup.
+  # SMTP/UI somente de desenvolvimento — portas só em 127.0.0.1
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  # Dispara WP-Cron (DISABLE_WP_CRON=true no wp-config).
+  # Perfil wp-cron: NÃO sobe com `docker compose up` padrão.
+  # Manter parado até o congelamento editorial (Item 1) estar concluído e testado.
+  # Ligar só depois: docker compose --profile wp-cron up -d wp-cron
   wp-cron:
+    profiles: ["wp-cron"]
     image: curlimages/curl:8.5.0
     restart: unless-stopped
     depends_on:

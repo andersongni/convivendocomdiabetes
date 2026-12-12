@@ -163,22 +163,17 @@ add_action(
 		if ( ! empty( $bg['desktop']['url'] ) ) {
 			$desktop = (string) $bg['desktop']['url'];
 			$mobile  = ! empty( $bg['mobile']['url'] ) ? (string) $bg['mobile']['url'] : $desktop;
-			// Preload responsivo: mobile e desktop usam o mesmo asset escolhido por media.
-			echo '<link rel="preload" as="image" href="' . esc_url( $mobile ) . '" media="(max-width: 767px)" fetchpriority="high">' . "\n";
-			echo '<link rel="preload" as="image" href="' . esc_url( $desktop ) . '" media="(min-width: 768px)" fetchpriority="high">' . "\n";
-			// CSS: servir variante menor sem alterar theme_mods / Customizer.
-			echo '<style id="ccd-hero-bg-variants">'
-				. '.header-homepage{background-image:url(' . esc_url( $desktop ) . ')!important;}'
-				. '@media screen and (max-width:767px){'
-				. '.header-homepage.custom-mobile-image:not(.header-slide),'
-				. '.custom-mobile-image:not(.header-slide){background-image:url(' . esc_url( $mobile ) . ')!important;}'
-				. '}'
-				. '</style>' . "\n";
+			// Preload sem media no mobile candidate (LCP) + desktop; evita Load Delay do BG.
+			echo '<link rel="preload" as="image" href="' . esc_url( $mobile ) . '" fetchpriority="high">' . "\n";
+			if ( $desktop !== $mobile ) {
+				echo '<link rel="preload" as="image" href="' . esc_url( $desktop ) . '" media="(min-width: 768px)" fetchpriority="high">' . "\n";
+			}
 		}
 
 		$lcp = ccd_perf_home_content_lcp();
 		if ( $lcp && ! empty( $lcp['url'] ) ) {
-			echo '<link rel="preload" as="image" href="' . esc_url( $lcp['url'] ) . '" fetchpriority="high">' . "\n";
+			// Conteudo abaixo do hero: alta prioridade, sem competir com fetchpriority do BG.
+			echo '<link rel="preload" as="image" href="' . esc_url( $lcp['url'] ) . '">' . "\n";
 		}
 	},
 	2
@@ -235,10 +230,22 @@ add_action(
 		if ( is_admin() || ! is_front_page() ) {
 			return;
 		}
+		$bg      = ccd_perf_home_hero_bg_variants();
+		$desktop = ! empty( $bg['desktop']['url'] ) ? (string) $bg['desktop']['url'] : '';
+		$mobile  = ! empty( $bg['mobile']['url'] ) ? (string) $bg['mobile']['url'] : $desktop;
+		$bg_css  = '';
+		if ( $desktop !== '' ) {
+			$bg_css .= '.header-homepage{background-image:url(' . esc_url( $desktop ) . ')!important;}';
+			$bg_css .= '@media screen and (max-width:767px){'
+				. '.header-homepage,.header-homepage.custom-mobile-image:not(.header-slide),'
+				. '.custom-mobile-image:not(.header-slide){background-image:url(' . esc_url( $mobile ) . ')!important;}'
+				. '}';
+		}
 		echo '<style id="ccd-hero-critical">'
 			. '.header-homepage{position:relative!important;isolation:isolate;box-sizing:border-box!important;'
 			. 'min-height:28rem!important;background-color:#0f2433!important;background-size:cover!important;'
 			. 'background-repeat:no-repeat!important;}'
+			. $bg_css
 			. '.header-homepage::before{content:""!important;display:block!important;position:absolute!important;'
 			. 'inset:0!important;z-index:1!important;pointer-events:none!important;'
 			. 'background:linear-gradient(180deg,rgba(8,28,42,.62) 0%,rgba(8,28,42,.78) 100%)!important;}'
@@ -275,15 +282,10 @@ function ccd_perf_async_style_tag( $html, $handle ) {
 		return $html;
 	}
 	/*
-	 * Home: nao deferir CSS de layout do header (causa primaria de CLS ~1.8).
-	 * Bundles pesados (theme.bundle) continuam async; critical CSS cobre o hero.
+	 * Home: critical CSS (ccd-hero-critical) cobre geometria/overlay do hero.
+	 * Mantemos async do style.min/bundle para nao inflar Render Delay do LCP;
+	 * CLS fica protegido pelo critical + overrides do ccd-a11y.
 	 */
-	if ( function_exists( 'is_front_page' ) && is_front_page() ) {
-		$keep_blocking = array( 'mesmerize-style', 'mesmerize-parent', 'empowerwp-style' );
-		if ( in_array( (string) $handle, $keep_blocking, true ) ) {
-			return $html;
-		}
-	}
 	$async_handles = array(
 		'mesmerize-parent',
 		'mesmerize-style',

@@ -201,6 +201,51 @@ if (!function_exists('is_search')) {
 		return !empty($GLOBALS['ccd_test']['is_search']);
 	}
 }
+if (!function_exists('get_search_query')) {
+	function get_search_query($escaped = true) {
+		$q = isset($GLOBALS['ccd_test']['search_query'])
+			? (string) $GLOBALS['ccd_test']['search_query']
+			: '';
+		return $escaped ? esc_html($q) : $q;
+	}
+}
+if (!function_exists('sanitize_key')) {
+	function sanitize_key($key) {
+		$key = strtolower((string) $key);
+		return preg_replace('/[^a-z0-9_\-]/', '', $key) ?? '';
+	}
+}
+if (!function_exists('is_front_page')) {
+	function is_front_page() {
+		return !empty($GLOBALS['ccd_test']['is_front_page']);
+	}
+}
+if (!function_exists('is_home')) {
+	function is_home() {
+		return !empty($GLOBALS['ccd_test']['is_home']);
+	}
+}
+if (!function_exists('is_category')) {
+	function is_category() {
+		return !empty($GLOBALS['ccd_test']['is_category']);
+	}
+}
+if (!function_exists('is_tag')) {
+	function is_tag() {
+		return !empty($GLOBALS['ccd_test']['is_tag']);
+	}
+}
+if (!function_exists('is_page')) {
+	function is_page() {
+		return !empty($GLOBALS['ccd_test']['is_page']);
+	}
+}
+if (!function_exists('is_singular')) {
+	function is_singular($post_types = '') {
+		unset($post_types);
+		return !empty($GLOBALS['ccd_test']['is_singular']);
+	}
+}
 if (!function_exists('is_404')) {
 	function is_404() {
 		return !empty($GLOBALS['ccd_test']['is_404']);

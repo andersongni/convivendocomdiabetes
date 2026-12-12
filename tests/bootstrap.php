@@ -29,6 +29,8 @@ require_once $root . '/wordpress/wp-content/mu-plugins/seo-editorial/content.php
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-seo-editorial.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-page-cache-lib.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-page-cache.php';
+require_once $root . '/wordpress/wp-content/mu-plugins/ccd-breadcrumb.php';
+require_once $root . '/wordpress/wp-content/mu-plugins/ccd-search.php';
 
 // ccd-backup (contrato Drive/loopback/stale job) — só constantes + classes sob teste.
 if ( ! defined( 'CCD_BACKUP_VERSION' ) ) {

@@ -72,7 +72,7 @@ Chaves observadas (estrutura): `pulled_from`, `date`, `simple_css`, `theme_mods`
 | Risco | Recomendação | Precisa decisão? |
 |-------|--------------|------------------|
 | `.env.railway.example` documenta nomes de secrets de produção | Manter só examples vazios; nunca preencher e commitar | Não (já OK) |
-| `db/seeds/runtime-fixes-from-railway.json` versionado | Revisar se deve permanecer no repo a longo prazo vs gerar só em ops | **Sim, se quiser remover do Git** — não apaguei sem aprovação |
+| `db/seeds/runtime-fixes-from-railway.json` versionado | **Decisão 2026-12-12:** permanece no Git por enquanto. Reavaliar na etapa de publicação (`docs/publicacao-futura.md`) se deve sair do repo / virar artefato só de ops | Reavaliação na publicação (não remover agora) |
 | Secrets reais em `secrets/` no disco local | Garantir que só `.gitkeep` entre no Git (já ignorado) | Não |
 | Build Docker com `wp-content` grande | Confiar no `.dockerignore` atualizado; não commitar backups sob `wp-content` | Não |
 | Rotação de credenciais / limpeza de histórico | Fora de escopo deste item | Só se surgir incidente |

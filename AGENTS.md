@@ -49,7 +49,7 @@ Em conflito entre uma tarefa e esta página, esta página vence. Em conflito ent
 
 ## Arquitetura (Sprint 0 + estado ao fim da Sprint 0.5)
 
-- WordPress **7.1.5** (core em `wordpress/wp-admin` + `wordpress/wp-includes`). O bump 7.1.2→7.1.5 foi **commitado separadamente** a pedido do cliente (`dc240f9b`); ver `docs/sprint-0-5/core-wp-modificado.md`. Fora desse caso aprovado, **não** misture diffs de core com itens da jornada.
+- WordPress **7.1.5** (core em `wordpress/wp-admin` + `wordpress/wp-includes`). O bump 7.1.2→7.1.5 foi **commitado separadamente** a pedido do cliente (`dc240f9b`); ver `docs/sprint-0-5/core-wp-modificado.md`. **Proibido editar o core manualmente**; nova atualização de core só com aprovação explícita e commit separado — não misturar com itens da jornada.
 - Tema pai **Mesmerize** e tema ativo **EmpowerWP** (terceiros). Não existe tema filho próprio: customização em mu-plugins `ccd-*` e hooks. Nunca edite Mesmerize ou EmpowerWP.
 - Camada própria: mu-plugins `ccd-*` (+ plugin `ccd-backup` versionado sob `wordpress/wp-content/plugins/ccd-backup` e espelho `packages/ccd-backup`).
 - Sem build de CSS/JS: estilos/scripts inline em PHP nos mu-plugins + CSS no banco (Simple CSS/Customizer).

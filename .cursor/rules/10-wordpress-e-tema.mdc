@@ -6,7 +6,8 @@ alwaysApply: false
 
 # Tema, templates e plugins
 
-- Não edite tema pai, núcleo do CMS nem plugins de terceiros. Use tema filho, plugin próprio, hooks e filtros.
+- Não edite tema pai nem plugins de terceiros. Use tema filho, plugin próprio, hooks e filtros.
+- **Núcleo do WordPress (core):** proibido editar arquivos do core manualmente. Atualização de core (ex.: bump de versão) somente com **aprovação explícita** do cliente e em **commit separado**, sem misturar com itens da jornada.
 - Antes de criar um arquivo, procure o template/componente existente e reutilize o padrão do projeto.
 - Escape saídas, sanitize entradas e use nonces/capacidades em formulários e ações administrativas, conforme as convenções da plataforma.
 - Enfileire CSS/JS pelo mecanismo oficial da plataforma, com dependências e versão declaradas. Nada de scripts soltos no rodapé sem justificativa.

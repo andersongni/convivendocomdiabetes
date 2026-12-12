@@ -35,6 +35,17 @@ Detalhes do inventário: `docs/sprint-0-5/core-wp-modificado.md`.
 - **Banco:** restaurar o backup de produção tirado antes do deploy (dump SQL ou `.ccdbackup`), sem usar dump do ambiente local como fonte de produção.
 - **Proibido:** `scripts/sync-local-to-railway.ps1` e qualquer sync local → produção como atalho.
 
+## Reavaliação na publicação — seed `runtime-fixes-from-railway.json`
+
+Decisão pós–Sprint 0.5 (2026-12-12): o arquivo `db/seeds/runtime-fixes-from-railway.json` **permanece versionado no Git por enquanto** (sem remoção nesta jornada).
+
+Na etapa de publicação, reavaliar explicitamente:
+
+- manter no repo como seed de bootstrap local; ou
+- retirar do Git e tratar só como artefato de ops (fora do versionamento), se o risco/ruído de configuração de tema/CSS puxada de Railway não compensar.
+
+Não apagar nem reescrever o seed sem nova decisão. Ver também `docs/sprint-0-5/checagem-segredos.md`.
+
 ## Fora de escopo desta fase
 
 - Push para `main`, merge, deploy, escrita no Railway, sync de mídia/banco local → produção.

@@ -154,6 +154,12 @@ if (!function_exists('update_option')) {
 		return true;
 	}
 }
+if (!function_exists('delete_option')) {
+	function delete_option($option) {
+		unset($GLOBALS['ccd_test']['options'][(string) $option]);
+		return true;
+	}
+}
 if (!function_exists('get_transient')) {
 	function get_transient($transient) {
 		$key = (string) $transient;
@@ -198,6 +204,11 @@ if (!function_exists('is_search')) {
 if (!function_exists('is_404')) {
 	function is_404() {
 		return !empty($GLOBALS['ccd_test']['is_404']);
+	}
+}
+if (!function_exists('trailingslashit')) {
+	function trailingslashit($value) {
+		return untrailingslashit($value) . '/';
 	}
 }
 if (!function_exists('untrailingslashit')) {

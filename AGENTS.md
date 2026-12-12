@@ -19,7 +19,7 @@ Código, templates, tema filho, plugin próprio, componentes, CSS/JS, busca, nav
 ## Antes de codar
 
 1. Leia esta página, as regras em `.cursor/rules/` e a tarefa da sprint atual.
-2. Confirme que está somente no ambiente local, com backup e branch local. O Railway é produção e não deve ser tocado nesta jornada.
+2. Confirme branch `jornada-melhorias-local`, localhost primeiro; Railway **production** não recebe escrita. Staging Railway só após recursos aprovados (D-2).
 3. Mapeie tema ativo, tema filho, plugins e processo de build antes de propor mudanças. Não presuma a stack.
 4. Para qualquer tarefa que toque vários arquivos, apresente um plano e aguarde aprovação.
 5. Se faltar uma decisão do cliente/editor (ex.: público prioritário, categorias oficiais, destino de `/diabetes/`), registre a pergunta e siga apenas com o que não depende dela.
@@ -65,7 +65,7 @@ Registro canônico: `docs/decisoes-sprint-0.md`.
 | ID | Resumo |
 |----|--------|
 | **D-1** | Congelar escritas editoriais automáticas (`ccd-seo-editorial` / content / boost). Sem bump de `CCD_SEO_*_VERSION`. Visual/filtros permanecem. |
-| **D-2** | Somente ambiente local nesta jornada; Railway = produção, sem escrita/deploy/push que acione `main`. |
+| **D-2** | Local + staging Railway (`jornada-melhorias-local`); push só dessa branch; production/`main` congelados até publicação final. |
 | **D-3** | Blog: paginação numerada acessível como base (sem scroll infinito automático). |
 | **D-4** | Busca nativa WordPress (`?s=`), sem plugin novo na primeira entrega. |
 
@@ -76,14 +76,16 @@ Registro canônico: `docs/decisoes-sprint-0.md`.
 - Proibido alterar conteúdo de posts/páginas/meta/alt/termos para “fazer o teste passar”.
 - Inventário do que já foi gravado (somente leitura): `docs/sprint-0-5/inventario-escritas-editoriais.md`.
 
-## Ambiente local da jornada (D-2)
+## Ambiente da jornada (D-2)
 
-- Branch única de trabalho: **`jornada-melhorias-local`**. Sem push para `main`/remoto e sem Railway até a **publicação final** com aprovação expressa.
-- Local: Docker Compose, `http://localhost:8080` / `http://127.0.0.1:8080`. Portas publicadas só em **127.0.0.1**.
-- **Safe-mode** (`CCD_LOCAL_SAFE_MODE=1`): e-mail via Mailpit ou log local; HTTP a Google/Drive bloqueado pelo mu-plugin de safe-mode.
-- **Drive desligado no local**: `CCD_Backup_Settings::drive_allowed()` falso com `CCD_BACKUP_DRIVE_DISABLE` e/ou safe-mode + URL localhost; safe-mode é segunda trava HTTP.
-- `DISABLE_WP_CRON=1`; perfil compose `wp-cron` permanece parado até decisão posterior.
-- Publicação futura (não executar agora): `docs/publicacao-futura.md`.
+- Branch única: **`jornada-melhorias-local`**. Push permitido **somente** dessa branch → `origin` (staging). Sem push/merge para `main` e sem escrita no Railway **production** até a **publicação final**.
+- Local: Docker Compose, `http://localhost:8080` / `http://127.0.0.1:8080`. Portas só em **127.0.0.1**.
+- Staging: environment Railway `staging` (público, auth de acesso, noindex, safe-mode) — ver `docs/STAGING.md`.
+- **Safe-mode local** (`CCD_LOCAL_SAFE_MODE=1`): e-mail Mailpit/log; HTTP Google/Drive bloqueado.
+- **Staging**: `CCD_STAGING_SAFE_MODE=1`, `WP_ENVIRONMENT_TYPE=staging`; Drive/newsletter/SMTP reais off.
+- **Drive desligado** no local/staging: `CCD_BACKUP_DRIVE_DISABLE` e/ou safe-mode.
+- Local: `DISABLE_WP_CRON=1`; perfil compose `wp-cron` parado até decisão posterior.
+- Publicação em produção: `docs/publicacao-futura.md` (etapa separada).
 
 ## ccd-backup (estado Sprint 0.5)
 

@@ -1,66 +1,68 @@
 ---
-description: Escopo de ambientes — localhost e Railway production no apex
+description: Escopo de ambientes — localhost, Railway staging e production no apex
 alwaysApply: true
 ---
 
 # Ambientes (CCD)
 
-## Regra da jornada atual — somente local (D-2)
+## Regra da jornada atual — D-2 (local + staging; produção congelada)
 
-Até o cliente aprovar expressamente a **publicação final**, **toda alteração é somente no ambiente local**, na branch `jornada-melhorias-local`.
+Desenvolvimento na branch única `jornada-melhorias-local`. Homologação pública no Railway **staging**. Produção permanece intocada até a publicação final aprovada.
 
 Nesta fase é **proibido**:
 
-- push/PR para a `main`, merge na `main`, deploy;
-- acesso de escrita ao Railway;
-- sincronização local → produção;
-- qualquer promoção que acione o pipeline de produção.
+- push/PR/merge para a `main`;
+- deploy, escrita ou sync que atinja o environment Railway **`production`**;
+- sincronização staging → produção;
+- alteração de variáveis, volumes, banco ou domínio de produção.
 
-Ainda que o fluxo normal abaixo descreva promoção após validação local, essa promoção está **suspensa** até a etapa separada de publicação, com aprovação expressa.
+É **permitido** (após Checkpoint A / aprovação de recursos):
 
-## Escopo de trabalho (fluxo normal, pós-jornada)
+- push **somente** de `jornada-melhorias-local` → `origin` para alimentar o staging;
+- criar/configurar/deploy no environment Railway **`staging`** (services, vars e volumes **próprios**, sem compartilhar secrets com produção).
+
+## Escopo de trabalho (fluxo)
 
 1. **Desenvolver e validar no localhost** (`docker compose`, `http://localhost:8080` / `http://127.0.0.1:8080`).
-2. **Promover para produção** via merge/`push` na `main` (environment Railway `production`) + IaC quando aplicável — **somente após aprovação da publicação final**.
-3. **Estrutura de banco**: mudanças de schema vão em migrations versionadas em `db/` (não editar produção “na mão”; não depender de dump completo para DDL).
-4. **Produção pública**: `https://convivendocomdiabetes.com` (serviço Railway). `www.convivendocomdiabetes.com` redireciona (301) para o apex.
+2. **Promover para staging** via push da branch `jornada-melhorias-local` (environment Railway `staging`).
+3. **Promover para produção** via merge/`push` na `main` (environment Railway `production`) — **somente após aprovação da publicação final**.
+4. **Estrutura de banco**: migrations versionadas em `db/` (não editar produção “na mão”).
+5. **Produção pública**: `https://convivendocomdiabetes.com`. `www` → 301 para o apex.
 
-## Ordem obrigatória (localhost antes de produção)
-
-Para **qualquer** mudança de código, UX, SEO, mu-plugin, tema ou smoke:
+## Ordem obrigatória
 
 1. Aplicar / sincronizar no **localhost** (`docker compose`, sync mu-plugins se preciso: `.\scripts\sync-local-wp-content.ps1`).
-2. Verificar em `http://localhost:8080` (página afetada + regressão mínima).
-3. Só então commit/`push`/`PR` para promover à produção — **passo 3 suspenso durante a jornada** (ver regra D-2 acima).
-
-Não validar só em produção. Não pedir commit/push de alteração ainda não refletida e checada no localhost, salvo pedido explícito do usuário para pular essa etapa.
+2. Verificar em `http://localhost:8080`.
+3. Push de `jornada-melhorias-local` → staging (quando aplicável).
+4. Produção: só com aprovação expressa da publicação final.
 
 ## Alvos válidos
 
 | Ambiente | URL / acesso | Uso |
 |----------|----------------|-----|
-| Local | `http://localhost:8080` / `http://127.0.0.1:8080` | Desenvolvimento e QA (jornada atual) |
+| Local | `http://localhost:8080` / `http://127.0.0.1:8080` | Desenvolvimento e QA |
 | Restore descartável | `http://127.0.0.1:8081` (`docker-compose.restore.yml`, projeto `ccd-restore`) | Testes de restore apenas |
-| Produção (Railway) | `https://convivendocomdiabetes.com` | Site público + wp-admin (`/login`) — **somente leitura/inspeção se pedido; sem escrita nesta jornada** |
+| Staging (Railway) | Domínio público do environment `staging` (ver `docs/STAGING.md`) | Homologação; auth de acesso; noindex; safe-mode |
+| Produção (Railway) | `https://convivendocomdiabetes.com` | Site público — **somente leitura/inspeção se pedido; sem escrita nesta jornada** |
 
 Não usar `*.up.railway.app` como URL canônica de **produção**. `WP_HOME` / `WP_SITEURL` em produção = `https://convivendocomdiabetes.com`.
 
 Portas Docker locais publicadas apenas em **127.0.0.1**.
 
-## Fluxo esperado (após publicação aprovada)
+## Fluxo esperado
 
 ```
-localhost → push/PR main → CI → Railway production (apex)
+localhost → push jornada-melhorias-local → Railway staging
+…
+(publicação final aprovada) → PR/merge main → Railway production (apex)
 ```
-
-Durante a Sprint 0.5 / jornada: parar em commits locais na `jornada-melhorias-local`.
 
 ## O que promove vs o que não promove
 
 | Promove (git + IaC) | Não promove |
 |---------------------|-------------|
 | Temas, mu-plugins, plugins versionados, Dockerfile, boot scripts | Dump/conteúdo de usuários, comentários, posts editados só no DB |
-| UX/a11y (`ccd-a11y` ativo em localhost e Railway; kill-switch `CCD_A11Y_DISABLE`) | Secrets e URLs exclusivos do ambiente (`WORDPRESS_DB_*`, `WP_ADMIN_*`, reCAPTCHA, `WP_HOME`/`WP_SITEURL`) |
+| UX/a11y (`ccd-a11y`; kill-switch `CCD_A11Y_DISABLE`) | Secrets e URLs exclusivos do ambiente (`WORDPRESS_DB_*`, `WP_ADMIN_*`, reCAPTCHA, `WP_HOME`/`WP_SITEURL`) |
 | Migrations em `db/` | |
 
 ## Variáveis de ambiente
@@ -70,6 +72,6 @@ Durante a Sprint 0.5 / jornada: parar em commits locais na `jornada-melhorias-lo
 | `.env` / `.env.example` | Localhost (Docker Compose) |
 | `.env.railway.example` | Catálogo Railway (dashboard / `.railway/railway.ts`) |
 
-Não colocar `WP_ADMIN_*` nem secrets de produção no `.env` local. Não carregar `.env` local no Railway.
+Não colocar `WP_ADMIN_*` nem secrets de produção no `.env` local. Não reutilizar secrets de produção no staging.
 
-Local: `CCD_LOCAL_SAFE_MODE`, Mailpit/log de e-mail, `CCD_BACKUP_DRIVE_DISABLE` / Drive off no localhost.
+Local: `CCD_LOCAL_SAFE_MODE`. Staging: `CCD_STAGING_SAFE_MODE=1` + `WP_ENVIRONMENT_TYPE=staging`. Drive off; e-mail só log; freeze editorial fechado.

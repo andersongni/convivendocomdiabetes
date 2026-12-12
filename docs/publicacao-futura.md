@@ -1,21 +1,24 @@
-# Publicação futura (somente descritivo)
+# Publicação futura (somente descritivo — production)
 
-Documento da Sprint 0.5. **Não executar** nesta fase. A publicação no Railway só ocorre ao final da jornada, com aprovação expressa do cliente.
+Documento da Sprint 0.5+. **Não executar** o deploy de produção nesta fase. A publicação no Railway **production** só ocorre ao final da jornada, com aprovação expressa do cliente.
 
-## Pré-requisitos
+O **staging** (D-2 atualizado) é homologação pública separada — ver `docs/STAGING.md`. Staging **não** substitui esta etapa de produção.
 
-1. Aprovação expressa do cliente para encerrar a jornada local e publicar.
+## Pré-requisitos (production)
+
+1. Aprovação expressa do cliente para encerrar a jornada e publicar em produção.
 2. Backup de produção recente (banco + mídia / `.ccdbackup` conforme procedimento vigente).
 3. Checklist de aceite da jornada revisado (`docs/checklist-aceite.md`).
 4. Diff da branch da jornada revisado: zero alteração editorial involuntária; migrations SEO sem bump de versão sem aprovação.
+5. Homologação no staging (quando existir) concluída ou dispensada por escrito.
 
-## Ordem sugerida
+## Ordem sugerida (production)
 
-1. Remover o bloqueio local de push (`remote.origin.pushurl` e, se aplicável, `core.hooksPath`) **somente** após a aprovação.
-2. Abrir PR da branch da jornada (`jornada-melhorias-local` ou sucessora) para `main`.
-3. CI verde no PR.
-4. Merge em `main` → pipeline → deploy Railway production (`https://convivendocomdiabetes.com`).
-5. Smoke em produção (home, login, formulário em modo seguro se houver flag, sitemap).
+1. Abrir PR da branch da jornada (`jornada-melhorias-local` ou sucessora) para `main` (o hook local bloqueia push direto para `main`).
+2. CI verde no PR.
+3. Merge em `main` → pipeline → deploy Railway **production** (`https://convivendocomdiabetes.com`).
+4. Smoke em produção (home, login, formulário em modo seguro se houver flag, sitemap).
+5. Opcional: desligar ou reduzir o environment `staging` se não for mais necessário.
 
 ## Core WordPress 7.1.5
 
@@ -31,9 +34,9 @@ Detalhes do inventário: `docs/sprint-0-5/core-wp-modificado.md`.
 
 ## Rollback
 
-- **Código:** redeploy da imagem/commit anterior no Railway; ou `git revert` dos commits da publicação na `main` + novo deploy.
+- **Código:** redeploy da imagem/commit anterior no Railway production; ou `git revert` dos commits da publicação na `main` + novo deploy.
 - **Banco:** restaurar o backup de produção tirado antes do deploy (dump SQL ou `.ccdbackup`), sem usar dump do ambiente local como fonte de produção.
-- **Proibido:** `scripts/sync-local-to-railway.ps1` e qualquer sync local → produção como atalho.
+- **Proibido:** `scripts/sync-local-to-railway.ps1` e qualquer sync local → produção como atalho; sync staging → produção.
 
 ## Reavaliação na publicação — seed `runtime-fixes-from-railway.json`
 
@@ -46,7 +49,7 @@ Na etapa de publicação, reavaliar explicitamente:
 
 Não apagar nem reescrever o seed sem nova decisão. Ver também `docs/sprint-0-5/checagem-segredos.md`.
 
-## Fora de escopo desta fase
+## Fora de escopo até aprovação da publicação final
 
-- Push para `main`, merge, deploy, escrita no Railway, sync de mídia/banco local → produção.
-- Recriar staging no Railway.
+- Push/merge para `main`, deploy ou escrita no environment **production**.
+- Reutilizar secrets, banco, Redis ou volume de produção no staging (ou o inverso).

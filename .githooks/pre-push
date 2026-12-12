@@ -1,7 +1,39 @@
 #!/bin/sh
-# Sprint 0.5 / jornada local: recusa qualquer push até a publicação final aprovada.
+# D-2 (atualizado): permite push somente de jornada-melhorias-local.
+# Bloqueia main e qualquer ref que possa acionar produção.
 # Ativar com: git config core.hooksPath .githooks
-echo "PUSH BLOQUEADO: branch local da jornada (Sprint 0.5)." >&2
-echo "Nenhum push para origin até o cliente aprovar a publicação final." >&2
-echo "Para emergências locais apenas (não use na jornada): remova core.hooksPath e remote.origin.pushurl." >&2
-exit 1
+
+remote="$1"
+url="$2"
+
+allowed_branch="jornada-melhorias-local"
+blocked=0
+
+while read -r local_ref local_sha remote_ref remote_sha
+do
+	# delete remoto: ainda restringe a refs perigosas
+	case "$remote_ref" in
+		refs/heads/main|refs/heads/master|refs/heads/production|refs/heads/prod)
+			echo "PUSH BLOQUEADO: ref remota '$remote_ref' aciona ou representa produção." >&2
+			blocked=1
+			continue
+			;;
+		refs/heads/"$allowed_branch")
+			# permitido
+			continue
+			;;
+		*)
+			echo "PUSH BLOQUEADO: só é permitido empurrar '$allowed_branch' (recebido: $remote_ref)." >&2
+			blocked=1
+			continue
+			;;
+	esac
+done
+
+if [ "$blocked" -ne 0 ]; then
+	echo "D-2: push para main/produção continua proibido até a publicação final aprovada." >&2
+	echo "Staging: push apenas de $allowed_branch → origin." >&2
+	exit 1
+fi
+
+exit 0

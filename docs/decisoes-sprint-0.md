@@ -2,6 +2,8 @@
 
 Registro das decisões do cliente após o relatório de descoberta. Estas decisões prevalecem sobre qualquer sugestão anterior em conflito.
 
+Atualização **D-2** aprovada em 12/12/2026: staging público no Railway a partir da branch `jornada-melhorias-local`, com produção intocada.
+
 ## D-1 — Mu-plugins que gravam conteúdo: congelar e desligar as escritas
 
 - Congelar e desligar as rotinas que gravam conteúdo, meta descriptions, focus keyphrase e textos alternativos no banco: `ccd-seo-editorial`, a geração automática de `ccd-seo-content` e as migrations de `ccd-seo-boost`.
@@ -10,13 +12,14 @@ Registro das decisões do cliente após o relatório de descoberta. Estas decis�
 - O aviso de saúde de `ccd-eeat.php` permanece por enquanto, pendente de aprovação editorial do texto e de migração para campo editável.
 - Conteúdo já gravado por essas rotinas não será revertido automaticamente. A editora revisa e decide caso a caso.
 
-## D-2 — Ambiente: somente local nesta jornada
+## D-2 — Ambiente: local + staging Railway; produção congelada
 
-- O Railway é produção e só será mexido depois de finalizar toda a jornada, com aprovação expressa do cliente.
-- Por ora, toda e qualquer alteração deve ser feita apenas no ambiente local do cliente.
-- Proibido nesta fase: deploy, acesso de escrita ao Railway, sincronização local → Railway, alteração de banco/mídia de produção e qualquer push que acione o pipeline de produção. Como push/PR na `main` leva ao Railway, o trabalho fica em branch local, sem push para a `main`.
-- Não recriar staging no Railway nesta fase. A homologação é local, com Docker, banco local e e-mails/formulários em modo seguro, sem envios reais.
-- Ao final da jornada, haverá uma etapa separada e aprovada de publicação, com plano de deploy, backup e rollback.
+- Desenvolvimento continua na branch única **`jornada-melhorias-local`** (localhost Docker primeiro).
+- **Push permitido somente** dessa branch para `origin`, para alimentar o environment Railway **`staging`**.
+- **Proibido** até a publicação final aprovada: push/PR/merge para `main`, deploy ou escrita no environment Railway **`production`**, sync staging → produção, alteração de variáveis/volumes/banco de produção.
+- Staging é **público na internet**, protegido por autenticação de acesso, `noindex`, e sem integrações reais (e-mail SMTP, Google Drive, newsletter externa, analytics/pixels reais).
+- Produção permanece `https://convivendocomdiabetes.com` (service ligado à `main`). Detalhes operacionais: `docs/STAGING.md`.
+- Publicação final em produção continua etapa separada, com aprovação expressa (ver `docs/publicacao-futura.md`).
 
 ## D-3 — Blog: paginação numerada como base
 
@@ -31,6 +34,6 @@ Registro das decisões do cliente após o relatório de descoberta. Estas decis�
 ## Sequência aprovada
 
 1. Sprint 0.5, somente no ambiente local: contenção das escritas editoriais, linha de base, restauração de backup testada localmente e atualização do `AGENTS.md`.
-2. Sprint 1 em tarefas pequenas e locais: hero, breadcrumb, busca, popup e newsletter testados localmente, sem envios reais.
-3. Publicação no Railway somente ao final de toda a jornada, em etapa separada e com aprovação expressa.
+2. Sprint 1 em tarefas pequenas: hero, breadcrumb, busca, CLS, etc. — desenvolvimento e aceite no localhost; homologação pública opcional no **staging** após esta atualização de D-2.
+3. Publicação no Railway **production** somente ao final de toda a jornada, em etapa separada e com aprovação expressa.
 4. Destaques na inicial e filtros dependem das decisões editoriais Q-01/Q-02 do documento de requisitos.

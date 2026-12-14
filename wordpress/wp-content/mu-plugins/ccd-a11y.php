@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.0.1';
+		$ver = '2.1.1';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -578,13 +578,13 @@ body.single-post .header:not(.header-homepage) .header-description-row {
 	justify-content: center;
 	align-items: center;
 	box-sizing: border-box;
-	/* Altura util padronizada (base /receitas/ ~184px). */
-	height: 11.5rem !important;
-	min-height: 11.5rem !important;
-	max-height: 11.5rem !important;
+	/* Banner interno mais baixo: título perto do conteúdo, sem faixa vazia. */
+	height: 8rem !important;
+	min-height: 8rem !important;
+	max-height: 8rem !important;
 	margin-top: 0 !important;
-	padding-top: 0.35rem !important;
-	padding-bottom: 3rem !important;
+	padding-top: 0.5rem !important;
+	padding-bottom: 2.25rem !important;
 }
 .header:not(.header-homepage) .header-description-row {
 	width: 100%;
@@ -724,19 +724,22 @@ body.single-post .post-navigation {
 }
 
 /*
- * Home hero (RF-01/RF-02): fundo escuro + overlay desde o 1o paint,
- * geometria em rem (nao % do Kirki 80%/40%) e sem translateY pos-paint.
- * Titulo/subtitulo/imagem Customizer inalterados — so legibilidade/CLS.
+ * Home hero (RF-01/RF-02): paridade com produção (~796px / Kirki 80vh),
+ * geometria em rem (CLS estável), enquadramento do rosto da Bia acima da onda,
+ * scrim localizado atrás do texto (não escurece a foto inteira).
+ * Título/subtítulo/imagem Customizer inalterados — sem CTA novo.
  */
 .header-homepage {
 	position: relative !important;
 	isolation: isolate;
 	box-sizing: border-box !important;
-	min-height: 28rem !important;
-	/* Fallback antes da foto: texto branco ja tem contraste AA. */
+	/* ~800px: mediana produção desktop 1365×900 (~796px). */
+	min-height: 50rem !important;
 	background-color: #0f2433 !important;
 	background-size: cover !important;
 	background-repeat: no-repeat !important;
+	/* Paridade produção: topo da foto (rosto) acima da onda. */
+	background-position: 50% 0% !important;
 }
 .header-homepage::before {
 	content: "" !important;
@@ -745,11 +748,14 @@ body.single-post .post-navigation {
 	inset: 0 !important;
 	z-index: 1 !important;
 	pointer-events: none !important;
+	/* Scrim só na faixa do texto (direita); foto à esquerda permanece acolhedora. */
 	background:
 		linear-gradient(
-			180deg,
-			rgba(8, 28, 42, 0.62) 0%,
-			rgba(8, 28, 42, 0.78) 100%
+			90deg,
+			rgba(8, 28, 42, 0.05) 0%,
+			rgba(8, 28, 42, 0.12) 36%,
+			rgba(8, 28, 42, 0.48) 58%,
+			rgba(8, 28, 42, 0.62) 100%
 		) !important;
 }
 .header-homepage .header-description,
@@ -769,12 +775,13 @@ body.single-post .post-navigation {
 	display: flex !important;
 	width: 100%;
 	box-sizing: border-box !important;
-	/* Substitui padding % do tema (causa primaria de CLS quando o CSS chega tarde). */
-	padding-top: 5.5rem !important;
-	padding-bottom: 6.5rem !important;
-	min-height: 22rem !important;
+	padding-top: 7rem !important;
+	/* Respiro claro entre última linha do subtítulo e a onda (~produção 158px). */
+	padding-bottom: 12rem !important;
+	min-height: 40rem !important;
 	margin: 0 !important;
 	text-align: inherit !important;
+	align-items: center !important;
 }
 .header-homepage .header-content,
 .header-homepage .align-holder {
@@ -785,13 +792,23 @@ body.single-post .post-navigation {
 	text-align: right !important;
 	margin-left: auto;
 }
+.header-homepage .align-holder.right .hero-title,
+.header-homepage .align-holder.right .header-subtitle,
+.header-homepage .align-holder.right h1.h1-h {
+	/* Painel localizado atrás do texto (AA) sem plaquinha flutuante. */
+	padding: 0.4rem 0.85rem !important;
+	border-radius: 0.35rem;
+	background: rgba(8, 28, 42, 0.55) !important;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+}
 .header-homepage .hero-title,
 .header-homepage h1.h1-h,
 .header-homepage .h1-h {
-	display: block !important;
+	display: inline-block !important;
 	width: auto !important;
-	max-width: none !important;
-	margin: 0 0 1.25rem !important;
+	max-width: 22ch !important;
+	margin: 0 0 1rem auto !important;
 	padding: 0 !important;
 	color: #ffffff !important;
 	font-size: 3.5rem !important;
@@ -809,15 +826,15 @@ body.single-post .post-navigation {
 		0 2px 8px rgba(0, 0, 0, 0.4);
 }
 .header-homepage .header-subtitle {
-	display: block !important;
+	display: inline-block !important;
 	width: auto !important;
 	max-width: 36rem !important;
-	margin: 0 0 1.25rem auto !important;
+	margin: 0 0 0.75rem auto !important;
 	padding: 0 !important;
 	color: #ffffff !important;
 	font-size: 1.3rem !important;
 	font-weight: 700 !important;
-	line-height: 1.3 !important;
+	line-height: 1.35 !important;
 	-webkit-text-stroke: 1px #0a141c;
 	text-shadow:
 		1px 0 0 #0a141c,
@@ -826,24 +843,56 @@ body.single-post .post-navigation {
 		0 -1px 0 #0a141c,
 		0 2px 6px rgba(0, 0, 0, 0.35);
 }
+.header-homepage .align-holder:not(.right) .hero-title,
+.header-homepage .align-holder:not(.right) h1.h1-h {
+	margin-left: 0 !important;
+	margin-right: auto !important;
+}
 .header-homepage .align-holder:not(.right) .header-subtitle {
 	margin-left: 0 !important;
 	margin-right: auto !important;
 }
 @media (max-width: 767px) {
 	.header-homepage {
-		min-height: 36rem !important;
-		background-position: 50% 20% !important;
+		min-height: 44rem !important;
+		/* Mobile: rosto no terço superior, acima da onda. */
+		background-position: 62% 0% !important;
+	}
+	.header-homepage::before {
+		background:
+			linear-gradient(
+				180deg,
+				rgba(8, 28, 42, 0.18) 0%,
+				rgba(8, 28, 42, 0.5) 45%,
+				rgba(8, 28, 42, 0.68) 100%
+			) !important;
 	}
 	.header-homepage .header-description-row {
-		padding-top: 6.5rem !important;
-		/* Espaco para a onda do separator nao cortar o subtitulo (RF-02). */
-		padding-bottom: 9rem !important;
-		min-height: 30rem !important;
+		padding-top: 6.75rem !important;
+		padding-bottom: 11.5rem !important;
+		min-height: 36rem !important;
+		align-items: flex-end !important;
+	}
+	.header-homepage .align-holder.right {
+		text-align: left !important;
+		margin-left: 0 !important;
+		margin-right: auto !important;
+	}
+	.header-homepage .align-holder.right .hero-title,
+	.header-homepage .align-holder.right .header-subtitle,
+	.header-homepage .align-holder.right h1.h1-h {
+		margin-left: 0 !important;
+		margin-right: auto !important;
+		background: rgba(8, 28, 42, 0.6) !important;
 	}
 	.header-homepage .hero-title,
 	.header-homepage h1.h1-h {
 		font-size: 2.25rem !important;
+		max-width: 100% !important;
+	}
+	.header-homepage .header-subtitle {
+		font-size: 1.1rem !important;
+		max-width: 100% !important;
 	}
 }
 

@@ -67,7 +67,7 @@ docker run -d --name "${WP_NAME}" --network "${NET}" -p "${HOST_PORT}:80" \
   -e WP_ADMIN_USER="${WP_ADMIN_USER}" \
   -e WP_ADMIN_PASSWORD="${WP_ADMIN_PASS}" \
   -e WP_ADMIN_EMAIL=ci@example.com \
-  -e WP_TITLE="CCD CI" \
+  -e WP_TITLE="Convivendo com Diabetes" \
   -e WP_REDIS_HOST="${REDIS_NAME}" \
   -e WP_REDIS_PORT=6379 \
   -e WP_REDIS_PASSWORD="${REDIS_PASS}" \
@@ -383,6 +383,28 @@ chmod +x \
 
 echo "[ci] Seed conteudo (old-slug + paginas SEO)..."
 "${SCRIPT_DIR}/ci-seed-content.sh"
+# Redis: limpa alloptions apos seed (stripcategorybase / sitemap / theme).
+docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp rewrite flush --hard --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+# Garante /diabetes/ (strip base) antes dos smokes SEO.
+diabetes_ok=0
+for i in $(seq 1 8); do
+  dcode=$(curl -sS -o /tmp/ci-diabetes-ready.html -w '%{http_code}' --max-time 15 "${BASE}/diabetes/" || echo 000)
+  if [ "${dcode}" = "200" ] && grep -qiE '<[^>]+class=["'\''][^"'\'']*hero-title' /tmp/ci-diabetes-ready.html; then
+    diabetes_ok=1
+    break
+  fi
+  docker exec "${WP_NAME}" wp option delete ccd_category_urls --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+  docker exec "${WP_NAME}" wp rewrite flush --hard --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+  sleep 1
+done
+if [ "${diabetes_ok}" != "1" ]; then
+  echo "[ci] FAIL: /diabetes/ nao ficou 200+hero apos seed (last HTTP ${dcode:-?})"
+  docker exec "${WP_NAME}" wp eval 'echo "strip=" . (class_exists("WPSEO_Options") ? var_export(WPSEO_Options::get("stripcategorybase"), true) : "no-yoast");' --allow-root --path=/var/www/html || true
+  exit 1
+fi
+echo "[ci] /diabetes/ pronto apos seed"
 
 echo "[ci] SEO stampede smoke (todas as URLs publicas)..."
 "${SCRIPT_DIR}/ci-seo-stampede-smoke.sh"

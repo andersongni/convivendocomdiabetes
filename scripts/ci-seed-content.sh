@@ -8,13 +8,28 @@ BASE="${BASE:?}"
 WP=(docker exec "${WP_NAME}" wp --allow-root --path=/var/www/html)
 
 echo "[ci-seed] tema + plugins SEO..."
+"${WP[@]}" theme activate mesmerize >/dev/null 2>&1 || true
 "${WP[@]}" theme activate empowerwp >/dev/null 2>&1 \
   || "${WP[@]}" theme activate mesmerize >/dev/null 2>&1 \
   || true
 "${WP[@]}" plugin activate wordpress-seo >/dev/null 2>&1 || true
-# Yoast: strip category base (ccd-category-urls tambem seta; reforco explicito).
+# Yoast fresco: sitemap + strip category base (defaults do option class nao bastam apos activate).
+"${WP[@]}" eval '
+if ( class_exists( "WPSEO_Options" ) ) {
+  WPSEO_Options::set( "enable_xml_sitemap", true );
+  WPSEO_Options::set( "stripcategorybase", true );
+}
+$wpseo = get_option( "wpseo", array() );
+if ( ! is_array( $wpseo ) ) { $wpseo = array(); }
+$wpseo["enable_xml_sitemap"] = true;
+update_option( "wpseo", $wpseo, false );
+$titles = get_option( "wpseo_titles", array() );
+if ( ! is_array( $titles ) ) { $titles = array(); }
+$titles["stripcategorybase"] = true;
+update_option( "wpseo_titles", $titles, false );
+' >/dev/null 2>&1 || true
+"${WP[@]}" option patch update wpseo enable_xml_sitemap true >/dev/null 2>&1 || true
 "${WP[@]}" option patch update wpseo_titles stripcategorybase true >/dev/null 2>&1 || true
-"${WP[@]}" eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' >/dev/null 2>&1 || true
 
 echo "[ci-seed] paginas chave..."
 for spec in \
@@ -159,5 +174,9 @@ foreach ($posts as $slug => $desc) {
 
 echo "[ci-seed] upload smoke..."
 printf 'ci-upload' | docker exec -i "${WP_NAME}" sh -c 'mkdir -p /var/www/html/wp-content/uploads/ci && cat > /var/www/html/wp-content/uploads/ci/probe.txt && chown -R www-data:www-data /var/www/html/wp-content/uploads/ci'
+
+# Object-cache pode reter stripcategorybase/sitemap/temas antigos apos o seed.
+"${WP[@]}" cache flush >/dev/null 2>&1 || true
+"${WP[@]}" rewrite flush --hard >/dev/null 2>&1 || true
 
 echo "[ci-seed] OK"

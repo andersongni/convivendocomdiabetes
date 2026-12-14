@@ -267,7 +267,7 @@ add_action(
 			. '.header-homepage .hero-title,.header-homepage h1.h1-h{color:#fff!important;font-weight:700!important;}'
 			. '.header-homepage .header-subtitle{color:#fff!important;font-weight:700!important;}'
 			. '@media (max-width:767px){.header-homepage{min-height:44rem!important;background-position:62% 0%!important;}'
-			. '.header-homepage::before{background:linear-gradient(180deg,rgba(8,28,42,.18) 0%,rgba(8,28,42,.5) 45%,rgba(8,28,42,.68) 100%)!important;}'
+			. '.header-homepage::before{background:linear-gradient(180deg,rgba(8,28,42,0) 0%,rgba(8,28,42,.08) 38%,rgba(8,28,42,.38) 68%,rgba(8,28,42,.55) 100%)!important;}'
 			. '.header-homepage .header-description-row{padding-top:6.75rem!important;padding-bottom:11.5rem!important;'
 			. 'min-height:36rem!important;align-items:flex-end!important;}}'
 			. '</style>' . "\n";

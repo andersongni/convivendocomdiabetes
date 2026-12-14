@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.2.2';
+		$ver = '2.2.3';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -884,12 +884,14 @@ body.single-post .post-navigation {
 		background-position: 62% 0% !important;
 	}
 	.header-homepage::before {
+		/* Véu só na faixa inferior do texto — rosto permanece claro. */
 		background:
 			linear-gradient(
 				180deg,
-				rgba(8, 28, 42, 0.18) 0%,
-				rgba(8, 28, 42, 0.5) 45%,
-				rgba(8, 28, 42, 0.68) 100%
+				rgba(8, 28, 42, 0) 0%,
+				rgba(8, 28, 42, 0.08) 38%,
+				rgba(8, 28, 42, 0.38) 68%,
+				rgba(8, 28, 42, 0.55) 100%
 			) !important;
 	}
 	.header-homepage .header-description-row {
@@ -1485,7 +1487,7 @@ a:has(> img[src*="Sobre-mim-4"])::after {
 CSS;
 
 		// Fontes self-host via ccd-perf (ccd-fonts). Sem Google Fonts.
-		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.2.2' );
+		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.2.3' );
 		wp_enqueue_style( 'ccd-a11y' );
 		wp_add_inline_style( 'ccd-a11y', $css );
 

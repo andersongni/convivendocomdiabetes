@@ -241,23 +241,38 @@ fi
 wp site switch-language pt_BR --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 wp option update WPLANG pt_BR --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 
-# Mantem o tema ativo do dump (empowerwp/mesmerize); so ativa fallback se ele nao existir
+# Site CCD: empowerwp (filho) + mesmerize (pai). WP 7+ pode instalar "ipsum"/twenty*
+# no core install fresco — nao manter esses temas (quebram hero .hero-title no CI/prod).
 CURRENT_THEME="$(wp option get stylesheet --allow-root --path=/var/www/html 2>/dev/null || true)"
-if [ -n "$CURRENT_THEME" ] && [ -f "/var/www/html/wp-content/themes/${CURRENT_THEME}/style.css" ]; then
-  echo "[wp] Mantendo tema ativo: ${CURRENT_THEME}"
-else
+case "${CURRENT_THEME}" in
+  empowerwp|mesmerize)
+    if [ -f "/var/www/html/wp-content/themes/${CURRENT_THEME}/style.css" ]; then
+      echo "[wp] Mantendo tema ativo: ${CURRENT_THEME}"
+    else
+      CURRENT_THEME=""
+    fi
+    ;;
+  *)
+    echo "[wp] Tema atual '${CURRENT_THEME:-vazio}' fora do par CCD — ativando empowerwp/mesmerize"
+    CURRENT_THEME=""
+    ;;
+esac
+if [ -z "${CURRENT_THEME}" ]; then
   THEME_OK=0
   for theme in empowerwp mesmerize; do
     if [ -d "/var/www/html/wp-content/themes/${theme}" ]; then
-      echo "[wp] Tema atual invalido — tentando ${theme}"
+      echo "[wp] Tentando ativar tema ${theme}"
       if wp theme activate "${theme}" --allow-root --path=/var/www/html; then
         THEME_OK=1
+        wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+        echo "[wp] Tema ativo: $(wp option get stylesheet --allow-root --path=/var/www/html 2>/dev/null || echo '?')"
         break
       fi
     fi
   done
   if [ "$THEME_OK" -ne 1 ]; then
-    echo "[wp] AVISO: nenhum tema de fallback disponivel"
+    echo "[wp] AVISO: nenhum tema de fallback CCD disponivel"
+    ls -la /var/www/html/wp-content/themes || true
   fi
 fi
 

@@ -220,15 +220,25 @@ echo "[ci] Hero de categoria sem intro/meta no banner (regressao)..."
 # Tema Mesmerize/EmpowerWP e Yoast precisam estar ativos antes deste smoke
 # (wp-boot so faz fallback se o stylesheet do install fresco nao existir no disco).
 echo "[ci] Ativando tema + Yoast para o smoke de hero..."
-if ! docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html >/dev/null 2>&1 \
-  && ! docker exec "${WP_NAME}" wp theme activate mesmerize --allow-root --path=/var/www/html >/dev/null 2>&1; then
-  echo "[ci] FAIL: nao foi possivel ativar empowerwp/mesmerize"
+THEME_ACTIVATED=0
+for theme in empowerwp mesmerize; do
+  if docker exec "${WP_NAME}" wp theme activate "${theme}" --allow-root --path=/var/www/html; then
+    THEME_ACTIVATED=1
+    break
+  fi
+done
+docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+CI_STYLE="$(docker exec "${WP_NAME}" wp option get stylesheet --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+echo "[ci] stylesheet apos activate+flush=${CI_STYLE}"
+if [ "${THEME_ACTIVATED}" != "1" ] || { [ "${CI_STYLE}" != "empowerwp" ] && [ "${CI_STYLE}" != "mesmerize" ]; }; then
+  echo "[ci] FAIL: nao foi possivel ativar empowerwp/mesmerize (stylesheet=${CI_STYLE})"
   docker exec "${WP_NAME}" wp theme list --allow-root --path=/var/www/html || true
   exit 1
 fi
 docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp option patch update wpseo_titles stripcategorybase true --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 
 CI_CAT_SLUG='ci-hub'
 CI_CAT_MARKER='CCD_CI_CATEGORY_INTRO_MUST_NOT_APPEAR_IN_HERO'

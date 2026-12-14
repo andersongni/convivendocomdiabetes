@@ -49,9 +49,10 @@ RUN set -eux; \
     /var/www/html/wp-content/cache; \
   rm -f /var/www/html/wp-content/wp-cache-config.php \
     /var/www/html/wp-content/plugins/*.zip; \
-  # Nao copiar temas twenty* inativos (Site Health / superficie de ataque).
+  # Nao copiar temas default do core (Site Health / superficie de ataque).
   # Ativo: empowerwp (filho) + mesmerize (pai), ja em site-wp-content.
-  rm -rf /var/www/html/wp-content/themes/twenty*; \
+  # WP 7+ pode trazer "ipsum"; remove junto com twenty*.
+  rm -rf /var/www/html/wp-content/themes/twenty* /var/www/html/wp-content/themes/ipsum*; \
   # Redis drop-in so e instalado em runtime (wp-boot) se WP_REDIS_HOST existir.
   # Nao copiar na imagem: sem Redis no Railway o drop-in derruba o boot (502).
   rm -f /var/www/html/wp-content/object-cache.php; \

@@ -44,12 +44,23 @@ $GLOBALS['ccd_test'] = array(
 	'update_term_calls'       => 0,
 	'editorial_writes_allow'  => false,
 	'posts'                   => array(),
+	'activation_hooks'        => array(),
+	'deactivation_hooks'      => array(),
+	'hooks'                   => array(),
+	'filters'                 => array(),
+	'capabilities'            => array(),
+	'cron'                    => array(),
+	'drive_http'              => null,
 );
 
 /**
  * @return void
  */
 function ccd_test_reset_state(): void {
+	$preserve_activation   = $GLOBALS['ccd_test']['activation_hooks'] ?? array();
+	$preserve_deactivation = $GLOBALS['ccd_test']['deactivation_hooks'] ?? array();
+	$preserve_hooks        = $GLOBALS['ccd_test']['hooks'] ?? array();
+	$preserve_filters      = $GLOBALS['ccd_test']['filters'] ?? array();
 	$GLOBALS['ccd_test'] = array(
 		'options'                => array(),
 		'transients'             => array(),
@@ -67,6 +78,14 @@ function ccd_test_reset_state(): void {
 		'update_term_calls'      => 0,
 		'editorial_writes_allow' => false,
 		'posts'                  => array(),
+		'activation_hooks'       => $preserve_activation,
+		'deactivation_hooks'     => $preserve_deactivation,
+		'hooks'                  => $preserve_hooks,
+		'filters'                => $preserve_filters,
+		'capabilities'           => array(),
+		'cron'                   => array(),
+		'drive_http'             => null,
+		'backup_dir'             => null,
 	);
 	if (isset($GLOBALS['wpdb']) && is_object($GLOBALS['wpdb']) && property_exists($GLOBALS['wpdb'], 'db_options')) {
 		$GLOBALS['wpdb']->db_options = array();
@@ -76,14 +95,57 @@ function ccd_test_reset_state(): void {
 	}
 }
 
+if (!function_exists('add_rewrite_rule')) {
+	function add_rewrite_rule($regex, $query, $after = 'bottom') {
+		unset($regex, $query, $after);
+	}
+}
+if (!function_exists('flush_rewrite_rules')) {
+	function flush_rewrite_rules($hard = true) {
+		unset($hard);
+	}
+}
 if (!function_exists('add_action')) {
 	function add_action($hook, $callback, $priority = 10, $accepted_args = 1) {
-		unset($hook, $callback, $priority, $accepted_args);
+		$hook = (string) $hook;
+		$GLOBALS['ccd_test']['hooks'][$hook][] = array(
+			'callback' => $callback,
+			'priority' => (int) $priority,
+			'args'     => (int) $accepted_args,
+		);
 	}
 }
 if (!function_exists('add_filter')) {
 	function add_filter($hook, $callback, $priority = 10, $accepted_args = 1) {
-		unset($hook, $callback, $priority, $accepted_args);
+		$hook = (string) $hook;
+		$GLOBALS['ccd_test']['filters'][$hook][] = array(
+			'callback' => $callback,
+			'priority' => (int) $priority,
+			'args'     => (int) $accepted_args,
+		);
+	}
+}
+if (!function_exists('do_action')) {
+	function do_action($hook, ...$args) {
+		$hook = (string) $hook;
+		foreach ($GLOBALS['ccd_test']['hooks'][$hook] ?? array() as $item) {
+			$cb = $item['callback'];
+			if (is_callable($cb)) {
+				$cb(...$args);
+			}
+		}
+	}
+}
+if (!function_exists('apply_filters')) {
+	function apply_filters($hook, $value, ...$args) {
+		$hook = (string) $hook;
+		foreach ($GLOBALS['ccd_test']['filters'][$hook] ?? array() as $item) {
+			$cb = $item['callback'];
+			if (is_callable($cb)) {
+				$value = $cb($value, ...$args);
+			}
+		}
+		return $value;
 	}
 }
 if (!function_exists('wp_strip_all_tags')) {
@@ -363,8 +425,89 @@ if (!function_exists('is_wp_error')) {
 if (!class_exists('WP_Error', false)) {
 	class WP_Error {
 		/** @var string */
-		public $message = '';
+		private $code;
+		/** @var string */
+		private $message;
+		/** @var mixed */
+		private $data;
+
+		public function __construct($code = '', $message = '', $data = '') {
+			$this->code = (string) $code;
+			$this->message = (string) $message;
+			$this->data = $data;
+		}
+
+		public function get_error_code() {
+			return $this->code;
+		}
+
+		public function get_error_message($code = '') {
+			unset($code);
+			return $this->message;
+		}
+
+		/** @return mixed */
+		public function get_error_data($code = '') {
+			unset($code);
+			return $this->data;
+		}
 	}
+}
+
+if (!class_exists('CCD_Test_JsonExit', false)) {
+	class CCD_Test_JsonExit extends RuntimeException {
+		/** @var array<string, mixed> */
+		public array $payload;
+		public int $status;
+
+		/** @param array<string, mixed> $payload */
+		public function __construct(array $payload, int $status = 200) {
+			$this->payload = $payload;
+			$this->status = $status;
+			parent::__construct('wp_send_json');
+		}
+	}
+}
+
+if (!class_exists('CCD_Test_DieExit', false)) {
+	class CCD_Test_DieExit extends RuntimeException {
+		public string $message_text;
+
+		public function __construct(string $message_text) {
+			$this->message_text = $message_text;
+			parent::__construct('wp_die');
+		}
+	}
+}
+
+if (!class_exists('CCD_Test_RedirectExit', false)) {
+	class CCD_Test_RedirectExit extends RuntimeException {
+		public string $location;
+
+		public function __construct(string $location) {
+			$this->location = $location;
+			parent::__construct('redirect');
+		}
+	}
+}
+
+if (!defined('DAY_IN_SECONDS')) {
+	define('DAY_IN_SECONDS', 86400);
+}
+if (!defined('WEEK_IN_SECONDS')) {
+	define('WEEK_IN_SECONDS', 7 * DAY_IN_SECONDS);
+}
+if (!defined('ARRAY_A')) {
+	define('ARRAY_A', 'ARRAY_A');
+}
+if (!defined('ARRAY_N')) {
+	define('ARRAY_N', 'ARRAY_N');
+}
+if (!defined('JSON_UNESCAPED_SLASHES')) {
+	define('JSON_UNESCAPED_SLASHES', 64);
+}
+if (!defined('JSON_PRETTY_PRINT')) {
+	define('JSON_PRETTY_PRINT', 128);
 }
 if (!function_exists('sanitize_title')) {
 	function sanitize_title($title) {
@@ -380,7 +523,13 @@ if (!function_exists('wp_parse_url')) {
 }
 if (!function_exists('get_bloginfo')) {
 	function get_bloginfo($show = '') {
-		return $show === 'name' ? 'Convivendo com Diabetes' : '';
+		if ($show === 'name') {
+			return 'Convivendo com Diabetes';
+		}
+		if ($show === 'version') {
+			return '7.1.5';
+		}
+		return '';
 	}
 }
 if (!function_exists('term_description')) {
@@ -400,12 +549,49 @@ if (!function_exists('is_ssl')) {
 	}
 }
 if (!function_exists('add_query_arg')) {
-	function add_query_arg($args, $url = '') {
+	/**
+	 * Mirrors WP: add_query_arg( $key, $value, $url ) | add_query_arg( $array, $url ).
+	 *
+	 * @param array<string,mixed>|string $args
+	 * @param string                     $url_or_value
+	 */
+	function add_query_arg($args, $url_or_value = '', $url = null) {
 		if (!is_array($args)) {
-			return (string) $url;
+			$key = (string) $args;
+			$val = (string) $url_or_value;
+			$base = is_string($url) ? $url : '';
+			$args = array($key => $val);
+			$url_or_value = $base;
 		}
-		$sep = str_contains((string) $url, '?') ? '&' : '?';
-		return (string) $url . $sep . http_build_query($args);
+		$sep = str_contains((string) $url_or_value, '?') ? '&' : '?';
+		return (string) $url_or_value . $sep . http_build_query($args);
+	}
+}
+if (!function_exists('disabled')) {
+	function disabled($disabled, $current = true, $echo = true) {
+		$result = ((string) $disabled === (string) $current) ? ' disabled="disabled"' : '';
+		if ($echo) {
+			echo $result;
+		}
+		return $result;
+	}
+}
+if (!function_exists('checked')) {
+	function checked($checked, $current = true, $echo = true) {
+		$result = ((string) $checked === (string) $current) ? ' checked="checked"' : '';
+		if ($echo) {
+			echo $result;
+		}
+		return $result;
+	}
+}
+if (!function_exists('selected')) {
+	function selected($selected, $current = true, $echo = true) {
+		$result = ((string) $selected === (string) $current) ? ' selected="selected"' : '';
+		if ($echo) {
+			echo $result;
+		}
+		return $result;
 	}
 }
 if (!function_exists('wp_unslash')) {
@@ -492,29 +678,72 @@ if (!function_exists('get_the_title')) {
 	}
 }
 
-/**
- * Stub minimo de $wpdb para ccd_category_urls_slugs().
- */
-if (!isset($GLOBALS['wpdb'])) {
-	$GLOBALS['wpdb'] = new class {
+if (!class_exists('CCD_Test_Wpdb', false)) {
+	class CCD_Test_Wpdb {
 		public $terms = 'wp_terms';
 		public $term_taxonomy = 'wp_term_taxonomy';
 		public $posts = 'wp_posts';
 		public $options = 'wp_options';
 		public $prefix = 'wp_';
+		/** @var mixed */
+		public $dbh = null;
 		/** @var list<string> */
 		public $category_slugs = array('diabetes', 'receitas');
-		/** @var array<string, string> option_name => value (simula MySQL para drift de cache). */
+		/** @var array<string, string> */
 		public $db_options = array();
+		/** @var list<string> */
+		public $tables = array('wp_options');
+		/** @var array<string, list<array<string, mixed>>> */
+		public $table_rows = array(
+			'wp_options' => array(
+				array('option_id' => 1, 'option_name' => 'blogname', 'option_value' => 'CCD', 'autoload' => 'yes'),
+			),
+		);
+		/** @var list<string> */
+		public $queries = array();
 
 		public function get_col($query) {
-			unset($query);
+			$query = (string) $query;
+			if (stripos($query, 'SHOW TABLES') !== false) {
+				return $this->tables;
+			}
 			return $this->category_slugs;
+		}
+
+		public function get_row($query, $output = 'OBJECT', $y = 0) {
+			unset($output, $y);
+			if (preg_match('/SHOW CREATE TABLE `([^`]+)`/', (string) $query, $m)) {
+				$table = $m[1];
+				return array('t', 'CREATE TABLE `' . $table . '` (id INT)');
+			}
+			return null;
+		}
+
+		/** @return list<array<string, mixed>> */
+		public function get_results($query, $output = 'OBJECT') {
+			unset($output);
+			$query = (string) $query;
+			if (preg_match('/FROM `([^`]+)`/', $query, $m)) {
+				$table = $m[1];
+				$rows  = $this->table_rows[$table] ?? array();
+				if (preg_match('/LIMIT\s+(\d+)\s+OFFSET\s+(\d+)/i', $query, $lm)) {
+					return array_values(array_slice($rows, (int) $lm[2], (int) $lm[1]));
+				}
+				if (preg_match('/LIMIT\s+(\d+)/i', $query, $lm)) {
+					return array_values(array_slice($rows, 0, (int) $lm[1]));
+				}
+				return $rows;
+			}
+			return array();
+		}
+
+		public function query($sql) {
+			$this->queries[] = (string) $sql;
+			return true;
 		}
 
 		public function get_var($query) {
 			$query = (string) $query;
-			// prepare() stub nao interpola args; testes de drift usam uma única option.
 			if (str_contains($query, 'wp_options') && count($this->db_options) === 1) {
 				return (string) reset($this->db_options);
 			}
@@ -526,8 +755,12 @@ if (!isset($GLOBALS['wpdb'])) {
 		}
 
 		public function prepare($query, ...$args) {
-			unset($args);
-			return (string) $query;
+			$sql = (string) $query;
+			foreach ($args as $arg) {
+				$rep = is_numeric($arg) ? (string) (int) $arg : "'" . esc_sql((string) $arg) . "'";
+				$sql = preg_replace('/%[dfs]/', $rep, $sql, 1);
+			}
+			return $sql;
 		}
 
 		public function update($table, $data, $where, $format = null, $where_format = null) {
@@ -539,7 +772,27 @@ if (!isset($GLOBALS['wpdb'])) {
 			unset($table, $where, $format);
 			return false;
 		}
-	};
+
+		public function suppress_errors($suppress = true) {
+			return isset($suppress);
+		}
+
+		public function hide_errors() {
+		}
+
+		public function flush() {
+		}
+
+		/** @var string */
+		public $last_error = '';
+	}
+}
+
+/**
+ * Stub minimo de $wpdb para ccd_category_urls_slugs() e ccd-backup.
+ */
+if (!isset($GLOBALS['wpdb'])) {
+	$GLOBALS['wpdb'] = new CCD_Test_Wpdb();
 }
 if (!function_exists('get_terms')) {
 	function get_terms($args = array()) {
@@ -575,6 +828,269 @@ if (!function_exists('wp_is_post_autosave')) {
 	function wp_is_post_autosave($post) {
 		unset($post);
 		return false;
+	}
+}
+if (!function_exists('wp_mkdir_p')) {
+	function wp_mkdir_p($target) {
+		if (is_dir($target)) {
+			return true;
+		}
+		return mkdir((string) $target, 0777, true);
+	}
+}
+if (!function_exists('wp_normalize_path')) {
+	function wp_normalize_path($path) {
+		$path = str_replace('\\', '/', (string) $path);
+		$path = preg_replace('|(?<=.)/+|', '/', $path);
+		return $path ?? '';
+	}
+}
+if (!function_exists('number_format_i18n')) {
+	function number_format_i18n($number, $decimals = 0) {
+		return number_format((float) $number, (int) $decimals, ',', '.');
+	}
+}
+if (!function_exists('wp_generate_password')) {
+	function wp_generate_password($length = 12, $special_chars = true, $extra_special_chars = false) {
+		unset($special_chars, $extra_special_chars);
+		static $counter = 0;
+		++$counter;
+		$len = max(1, (int) $length);
+		return substr(hash('sha256', 'ccd-test-' . $counter . '-' . microtime(true)), 0, $len);
+	}
+}
+if (!function_exists('admin_url')) {
+	function admin_url($path = '') {
+		return 'http://127.0.0.1:8080/wp-admin/' . ltrim((string) $path, '/');
+	}
+}
+if (!function_exists('esc_sql')) {
+	function esc_sql($text) {
+		return addslashes((string) $text);
+	}
+}
+if (!function_exists('wp_json_encode')) {
+	function wp_json_encode($data, $options = 0, $depth = 512) {
+		unset($depth);
+		return json_encode($data, $options);
+	}
+}
+if (!function_exists('current_user_can')) {
+	function current_user_can($capability) {
+		$caps = $GLOBALS['ccd_test']['capabilities'] ?? array();
+		return !empty($caps[(string) $capability]);
+	}
+}
+if (!function_exists('wp_create_nonce')) {
+	function wp_create_nonce($action) {
+		return 'nonce-' . md5((string) $action);
+	}
+}
+if (!function_exists('wp_verify_nonce')) {
+	function wp_verify_nonce($nonce, $action) {
+		return (string) $nonce === wp_create_nonce($action);
+	}
+}
+if (!function_exists('check_ajax_referer')) {
+	function check_ajax_referer($action, $query_arg = '_wpnonce', $stop = true) {
+		unset($stop);
+		$nonce = isset($_REQUEST[$query_arg]) ? (string) $_REQUEST[$query_arg] : '';
+		if (!wp_verify_nonce($nonce, $action)) {
+			throw new CCD_Test_JsonExit(array('success' => false, 'data' => array('message' => 'nonce')), 403);
+		}
+	}
+}
+if (!function_exists('check_admin_referer')) {
+	function check_admin_referer($action, $query_arg = '_wpnonce') {
+		$nonce = isset($_REQUEST[$query_arg]) ? (string) $_REQUEST[$query_arg] : '';
+		if (!wp_verify_nonce($nonce, $action)) {
+			throw new CCD_Test_DieExit('nonce');
+		}
+	}
+}
+if (!function_exists('wp_send_json_success')) {
+	function wp_send_json_success($data = null, $status_code = null) {
+		unset($status_code);
+		throw new CCD_Test_JsonExit(array('success' => true, 'data' => $data));
+	}
+}
+if (!function_exists('wp_send_json_error')) {
+	function wp_send_json_error($data = null, $status_code = null) {
+		throw new CCD_Test_JsonExit(array('success' => false, 'data' => $data), (int) ($status_code ?? 500));
+	}
+}
+if (!function_exists('sanitize_text_field')) {
+	function sanitize_text_field($str) {
+		return trim((string) $str);
+	}
+}
+if (!function_exists('sanitize_file_name')) {
+	function sanitize_file_name($filename) {
+		return preg_replace('/[^a-zA-Z0-9._-]/', '-', (string) $filename) ?? '';
+	}
+}
+if (!function_exists('wp_date')) {
+	function wp_date($format, $timestamp = null) {
+		$ts = $timestamp ?? time();
+		return date((string) $format, (int) $ts);
+	}
+}
+if (!function_exists('wp_timezone')) {
+	function wp_timezone() {
+		return new DateTimeZone('UTC');
+	}
+}
+if (!function_exists('wp_schedule_event')) {
+	function wp_schedule_event($timestamp, $recurrence, $hook, $args = array()) {
+		unset($args);
+		$GLOBALS['ccd_test']['cron'][(string) $hook] = array(
+			'timestamp'  => (int) $timestamp,
+			'recurrence' => (string) $recurrence,
+		);
+		return true;
+	}
+}
+if (!function_exists('wp_schedule_single_event')) {
+	function wp_schedule_single_event($timestamp, $hook, $args = array()) {
+		unset($args);
+		$GLOBALS['ccd_test']['cron']['single:' . (string) $hook] = (int) $timestamp;
+		return true;
+	}
+}
+if (!function_exists('wp_next_scheduled')) {
+	function wp_next_scheduled($hook) {
+		$hook = (string) $hook;
+		return isset($GLOBALS['ccd_test']['cron'][$hook]) ? (int) $GLOBALS['ccd_test']['cron'][$hook]['timestamp'] : false;
+	}
+}
+if (!function_exists('wp_get_scheduled_event')) {
+	function wp_get_scheduled_event($hook) {
+		$hook = (string) $hook;
+		if (!isset($GLOBALS['ccd_test']['cron'][$hook])) {
+			return false;
+		}
+		$row = $GLOBALS['ccd_test']['cron'][$hook];
+		return (object) array('schedule' => $row['recurrence']);
+	}
+}
+if (!function_exists('wp_die')) {
+	function wp_die($message = '') {
+		throw new CCD_Test_DieExit((string) $message);
+	}
+}
+if (!function_exists('wp_safe_redirect')) {
+	function wp_safe_redirect($location) {
+		throw new CCD_Test_RedirectExit((string) $location);
+	}
+}
+if (!function_exists('wp_redirect')) {
+	function wp_redirect($location) {
+		throw new CCD_Test_RedirectExit((string) $location);
+	}
+}
+if (!function_exists('nocache_headers')) {
+	function nocache_headers() {
+	}
+}
+if (!function_exists('move_uploaded_file')) {
+	function move_uploaded_file($from, $to) {
+		return copy((string) $from, (string) $to);
+	}
+}
+if (!function_exists('wp_nonce_url')) {
+	function wp_nonce_url($url, $action) {
+		return add_query_arg('_wpnonce', wp_create_nonce($action), $url);
+	}
+}
+if (!function_exists('wp_nonce_field')) {
+	function wp_nonce_field($action, $name = '_wpnonce', $referer = true) {
+		unset($referer);
+		return '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr(wp_create_nonce($action)) . '">';
+	}
+}
+if (!function_exists('plugins_url')) {
+	function plugins_url($path = '', $plugin = '') {
+		unset($plugin);
+		return 'http://example.test/wp-content/plugins/ccd-backup/' . ltrim((string) $path, '/');
+	}
+}
+if (!function_exists('wp_register_style')) {
+	function wp_register_style($handle, $src = '', $deps = array(), $ver = false, $media = 'all') {
+		unset($handle, $src, $deps, $ver, $media);
+	}
+}
+if (!function_exists('wp_register_script')) {
+	function wp_register_script($handle, $src = '', $deps = array(), $ver = false, $in_footer = false) {
+		unset($handle, $src, $deps, $ver, $in_footer);
+	}
+}
+if (!function_exists('wp_add_inline_script')) {
+	function wp_add_inline_script($handle, $data, $position = 'after') {
+		unset($handle, $data, $position);
+	}
+}
+if (!function_exists('wp_enqueue_style')) {
+	function wp_enqueue_style($handle, $src = '', $deps = array(), $ver = false, $media = 'all') {
+		unset($handle, $src, $deps, $ver, $media);
+	}
+}
+if (!function_exists('wp_enqueue_script')) {
+	function wp_enqueue_script($handle, $src = '', $deps = array(), $ver = false, $in_footer = false) {
+		unset($handle, $src, $deps, $ver, $in_footer);
+	}
+}
+if (!function_exists('wp_localize_script')) {
+	function wp_localize_script($handle, $object_name, $l10n) {
+		unset($handle, $object_name, $l10n);
+	}
+}
+if (!function_exists('wp_add_inline_style')) {
+	function wp_add_inline_style($handle, $data) {
+		unset($handle, $data);
+	}
+}
+if (!function_exists('add_menu_page')) {
+	function add_menu_page($page_title, $menu_title, $capability, $menu_slug, $callback, $icon_url = '', $position = null) {
+		unset($page_title, $menu_title, $capability, $menu_slug, $callback, $icon_url, $position);
+	}
+}
+if (!function_exists('__')) {
+	function __($text, $domain = 'default') {
+		unset($domain);
+		return (string) $text;
+	}
+}
+if (!function_exists('hash_equals')) {
+	function hash_equals($known_string, $user_string) {
+		return is_string($known_string) && is_string($user_string) && $known_string === $user_string;
+	}
+}
+if (!function_exists('plugin_dir_path')) {
+	function plugin_dir_path($file) {
+		return trailingslashit(dirname((string) $file));
+	}
+}
+if (!function_exists('plugin_dir_url')) {
+	function plugin_dir_url($file) {
+		$dir = str_replace('\\', '/', dirname((string) $file));
+		return 'http://example.test/wp-content/plugins/' . basename($dir) . '/';
+	}
+}
+if (!function_exists('register_activation_hook')) {
+	function register_activation_hook($file, $callback) {
+		unset($file);
+		$GLOBALS['ccd_test']['activation_hooks'][] = $callback;
+	}
+}
+if (!function_exists('register_deactivation_hook')) {
+	function register_deactivation_hook($file, $callback) {
+		unset($file);
+		$GLOBALS['ccd_test']['deactivation_hooks'][] = $callback;
+	}
+}
+if (!function_exists('wp_clear_scheduled_hook')) {
+	function wp_clear_scheduled_hook($hook, $args = array()) {
+		unset($hook, $args);
 	}
 }
 

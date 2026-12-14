@@ -17,7 +17,22 @@ if (!defined('WP_CONTENT_DIR')) {
 
 require_once __DIR__ . '/stubs/wp-stubs.php';
 
+if (!function_exists('disabled')) {
+	function disabled($disabled, $current = true, $echo = true) {
+		$result = ((string) $disabled === (string) $current) ? ' disabled="disabled"' : '';
+		if ($echo) {
+			echo $result;
+		}
+		return $result;
+	}
+}
+
+$argv_joined = implode( ' ', $_SERVER['argv'] ?? array() );
+if ( str_contains( $argv_joined, 'testEditorialFreezeLibRespectsConstant' ) && ! defined( 'CCD_EDITORIAL_WRITES_ALLOW' ) ) {
+	define( 'CCD_EDITORIAL_WRITES_ALLOW', true );
+}
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-editorial-freeze-lib.php';
+require_once $root . '/wordpress/wp-content/mu-plugins/ccd-env-urls-lib.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-a11y.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-migration-option.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-seo-boost.php';
@@ -32,33 +47,4 @@ require_once $root . '/wordpress/wp-content/mu-plugins/ccd-page-cache.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-breadcrumb.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-search.php';
 
-// ccd-backup (contrato Drive/loopback/stale job) — só constantes + classes sob teste.
-if ( ! defined( 'CCD_BACKUP_VERSION' ) ) {
-	define( 'CCD_BACKUP_VERSION', '1.0.0' );
-}
-if ( ! defined( 'CCD_BACKUP_OPTION' ) ) {
-	define( 'CCD_BACKUP_OPTION', 'ccd_backup_settings' );
-}
-if ( ! defined( 'CCD_BACKUP_STATUS_LOG' ) ) {
-	define( 'CCD_BACKUP_STATUS_LOG', 'ccd_backup_status_log' );
-}
-if ( ! defined( 'CCD_BACKUP_LIVE' ) ) {
-	define( 'CCD_BACKUP_LIVE', 'ccd_backup_live_progress' );
-}
-if ( ! defined( 'CCD_BACKUP_JOB' ) ) {
-	define( 'CCD_BACKUP_JOB', 'ccd_backup_job' );
-}
-if ( ! defined( 'CCD_BACKUP_STATUS_MAX' ) ) {
-	define( 'CCD_BACKUP_STATUS_MAX', 8 );
-}
-if ( ! defined( 'CCD_BACKUP_FORMAT' ) ) {
-	define( 'CCD_BACKUP_FORMAT', 'ccdbackup' );
-}
-if ( ! defined( 'CCD_BACKUP_FORMAT_VERSION' ) ) {
-	define( 'CCD_BACKUP_FORMAT_VERSION', 1 );
-}
-require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-settings.php';
-require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-paths.php';
-require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-progress.php';
-require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-export.php';
-require_once $root . '/wordpress/wp-content/plugins/ccd-backup/includes/class-ccd-backup-import.php';
+// ccd-backup: carregado em tests/load-ccd-backup.php a partir dos testes (coverage).

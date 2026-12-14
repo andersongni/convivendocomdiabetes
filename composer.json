@@ -19,7 +19,7 @@
     "test": "phpunit",
     "test:coverage": "php -d pcov.directory=. phpunit --coverage-text --coverage-html=coverage/html --coverage-clover=coverage/clover.xml",
     "test:coverage:full": "php -d pcov.directory=. phpunit -c phpunit.coverage-full.xml.dist --coverage-text --coverage-html=coverage/html-full --coverage-clover=coverage/clover-full.xml",
-    "test:mutation": "infection --threads=max --min-covered-msi=70 --ignore-msi-with-no-mutations --show-mutations"
+    "test:mutation": "infection --threads=max --min-msi=100 --min-covered-msi=100 --show-mutations"
   },
   "config": {
     "allow-plugins": {

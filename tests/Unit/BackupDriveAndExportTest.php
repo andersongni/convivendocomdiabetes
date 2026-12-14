@@ -16,8 +16,14 @@ final class BackupDriveAndExportTest extends TestCase {
 	/** @var mixed */
 	private $wpdbBackup = null;
 
+	public static function setUpBeforeClass(): void {
+		require_once dirname( __DIR__ ) . '/load-ccd-backup.php';
+	}
+
 	protected function setUp(): void {
 		ccd_test_reset_state();
+		ccd_test_load_ccd_backup();
+		ccd_test_load_ccd_backup();
 		$this->envBackup = array();
 		$this->wpdbBackup = $GLOBALS['wpdb'] ?? null;
 		$this->clearEnv( 'CCD_BACKUP_DRIVE_DISABLE' );
@@ -171,17 +177,18 @@ final class BackupDriveAndExportTest extends TestCase {
 	}
 
 	public function testImportRealignSiteUrlsUsesWpHomeConstants(): void {
-		if ( ! defined( 'WP_HOME' ) ) {
-			define( 'WP_HOME', 'http://127.0.0.1:8081' );
-		}
-		if ( ! defined( 'WP_SITEURL' ) ) {
-			define( 'WP_SITEURL', 'http://127.0.0.1:8081' );
-		}
+		putenv( 'WP_HOME=http://127.0.0.1:8081' );
+		$_ENV['WP_HOME']     = 'http://127.0.0.1:8081';
+		putenv( 'WP_SITEURL=http://127.0.0.1:8081' );
+		$_ENV['WP_SITEURL']  = 'http://127.0.0.1:8081';
 		update_option( 'home', 'http://localhost:8080' );
 		update_option( 'siteurl', 'http://localhost:8080' );
 		\CCD_Backup_Import::realign_site_urls();
 		$this->assertSame( 'http://127.0.0.1:8081', get_option( 'home' ) );
 		$this->assertSame( 'http://127.0.0.1:8081', get_option( 'siteurl' ) );
+		putenv( 'WP_HOME=' );
+		putenv( 'WP_SITEURL=' );
+		unset( $_ENV['WP_HOME'], $_ENV['WP_SITEURL'] );
 	}
 
 	public function testImportWipeDatabaseTablesDropsAll(): void {

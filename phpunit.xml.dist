@@ -3,6 +3,10 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
          colors="true"
+         executionOrder="default"
+         failOnWarning="false"
+         failOnNotice="false"
+         failOnDeprecation="false"
          cacheDirectory=".phpunit.cache">
   <testsuites>
     <testsuite name="CCD Unit">
@@ -10,13 +14,17 @@
     </testsuite>
   </testsuites>
   <!--
-    Coverage do NUCLEO (classes em ccd-core/). Glue procedural nos mu-plugins
-    continua testado pelos Unit/smokes, mas nao entra no % (PCOV+file include
-    fica zerado). Ampliar ccd-core ao extrair mais helpers puros.
+    Gate CI-A modelo (A): 100% lines no escopo abaixo.
+    Glue procedural ccd-*.php fora desta lista: lint + smoke/E2E + CodeQL (docs/CI.md).
+    advanced-cache.php: drop-in fino; lógica em ccd-core (PageCacheEarly, StagingHttpAuth).
   -->
   <source>
     <include>
       <directory>wordpress/wp-content/mu-plugins/ccd-core</directory>
+      <file>wordpress/wp-content/mu-plugins/ccd-page-cache-lib.php</file>
+      <file>wordpress/wp-content/mu-plugins/ccd-editorial-freeze-lib.php</file>
+      <file>wordpress/wp-content/mu-plugins/ccd-env-urls-lib.php</file>
+      <directory>wordpress/wp-content/plugins/ccd-backup</directory>
     </include>
   </source>
 </phpunit>

@@ -107,6 +107,20 @@ final class BackupFoundationTest extends TestCase {
 		$this->assertSame( $file, \CCD_Backup_Paths::resolve_backup_file( 'unit.ccdbackup' ) );
 	}
 
+	public function testBackupDirFallsBackToWpContentWhenOverrideAbsent(): void {
+		unset( $GLOBALS['ccd_test']['backup_dir'] );
+		$this->assertSame( WP_CONTENT_DIR . '/ccd-backups', \CCD_Backup_Paths::backup_dir() );
+
+		$GLOBALS['ccd_test']['backup_dir'] = '';
+		$this->assertSame( WP_CONTENT_DIR . '/ccd-backups', \CCD_Backup_Paths::backup_dir() );
+
+		$GLOBALS['ccd_test']['backup_dir'] = 123;
+		$this->assertSame( WP_CONTENT_DIR . '/ccd-backups', \CCD_Backup_Paths::backup_dir() );
+
+		// Restore isolation for tearDown cleanup.
+		$this->setUpIsolatedBackupDir();
+	}
+
 	public function testSettingsCryptoAndProgress(): void {
 		putenv( 'CCD_BACKUP_CLIENT_ID=env-id' );
 		$_ENV['CCD_BACKUP_CLIENT_ID'] = 'env-id';

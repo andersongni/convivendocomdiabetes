@@ -197,6 +197,28 @@ final class BackupDriveAjaxAdminTest extends TestCase {
 		}
 	}
 
+	public function testAdminRenderHistoryTableWithLocalBackups(): void {
+		$GLOBALS['ccd_test']['capabilities']['export'] = true;
+		$synced = \CCD_Backup_Paths::backup_dir() . '/hist-synced.ccdbackup';
+		$pend   = \CCD_Backup_Paths::backup_dir() . '/hist-pending.ccdbackup';
+		file_put_contents( $synced, str_repeat( 's', 20 ) );
+		file_put_contents( $pend, str_repeat( 'p', 15 ) );
+		touch( $synced, 1000 );
+		\CCD_Backup_Drive::mark_synced( 'hist-synced.ccdbackup', 'drv1', 20, 1000 );
+
+		ob_start();
+		\CCD_Backup_Admin::render();
+		$html = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'ccd-bk-table', $html );
+		$this->assertStringContainsString( 'hist-synced.ccdbackup', $html );
+		$this->assertStringContainsString( 'hist-pending.ccdbackup', $html );
+		$this->assertStringContainsString( 'No Drive', $html );
+		$this->assertStringContainsString( 'Pendente sync', $html );
+		$this->assertStringContainsString( 'ccd_backup_download', $html );
+		$this->assertStringContainsString( 'ccd-backup-delete', $html );
+	}
+
 	public function testAdminPostHandlers(): void {
 		\CCD_Backup_Settings::update( array( 'client_id' => 'cid' ) );
 		\CCD_Backup_Crypto::update_secrets( array( 'client_secret' => 'sec' ) );

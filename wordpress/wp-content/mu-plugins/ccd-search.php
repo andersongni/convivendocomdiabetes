@@ -497,11 +497,14 @@ function ccd_search_assets() {
 	}
 
 	$css = <<<'CSS'
-.ccd-nav-search {
+.ccd-nav-search,
+#main_menu > li.ccd-nav-search,
+ul.main-menu > li.ccd-nav-search {
 	display: flex;
 	align-items: center;
 	position: relative;
 	list-style: none;
+	margin-left: auto !important;
 }
 .ccd-nav-search__toggle {
 	display: inline-flex;

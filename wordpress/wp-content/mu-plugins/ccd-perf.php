@@ -21,6 +21,15 @@ function ccd_perf_assets_url() {
 }
 
 /**
+ * Caminho root-relative das fontes (evita mismatch localhost vs 127.0.0.1 / host WP).
+ *
+ * @return string
+ */
+function ccd_perf_fonts_base_path() {
+	return '/wp-content/mu-plugins/ccd-assets/fonts';
+}
+
+/**
  * Self-host Open Sans / Muli(Mulish) / Nunito / Pacifico — sem Google Fonts.
  */
 add_action(
@@ -39,12 +48,38 @@ add_action(
 			return;
 		}
 		$css = (string) file_get_contents( $css_path );
-		$css = str_replace( 'CCD_FONTS_BASE', untrailingslashit( ccd_perf_assets_url() ) . '/fonts', $css );
-		wp_register_style( 'ccd-fonts', false, array(), '1.2.0' );
+		/* Root-relative: mesma origem em localhost, 127.0.0.1 e staging. */
+		$css = str_replace( 'CCD_FONTS_BASE', ccd_perf_fonts_base_path(), $css );
+		wp_register_style( 'ccd-fonts', false, array(), '1.3.0' );
 		wp_enqueue_style( 'ccd-fonts' );
 		wp_add_inline_style( 'ccd-fonts', $css );
 	},
 	5
+);
+
+/** Tema pode reenfileirar Google Fonts depois do priority 5. */
+add_action(
+	'wp_enqueue_scripts',
+	static function () {
+		if ( is_admin() ) {
+			return;
+		}
+		wp_dequeue_style( 'mesmerize-fonts' );
+		wp_deregister_style( 'mesmerize-fonts' );
+	},
+	100
+);
+
+add_filter(
+	'style_loader_tag',
+	static function ( $html, $handle ) {
+		if ( $handle === 'mesmerize-fonts' ) {
+			return '';
+		}
+		return $html;
+	},
+	100,
+	2
 );
 
 /**
@@ -153,7 +188,7 @@ add_action(
 		if ( is_admin() ) {
 			return;
 		}
-		$font = ccd_perf_assets_url() . 'fonts/opensans.woff2';
+		$font = ccd_perf_fonts_base_path() . '/opensans.woff2';
 		echo '<link rel="preload" as="font" type="font/woff2" href="' . esc_url( $font ) . '" crossorigin>' . "\n";
 		if ( ! is_front_page() ) {
 			return;
@@ -221,6 +256,44 @@ add_filter(
 );
 
 /**
+ * Critical CSS compartilhado do header/nav — home e internas iguais no first paint.
+ * Evita logo/menu/Buscar com geometria diferente entre templates (CLS de navegação).
+ *
+ * @return string
+ */
+function ccd_perf_header_nav_critical_css() {
+	return ''
+		. '#page-top.header-top{display:block;box-sizing:border-box;}'
+		. '#page-top .navigation-bar{display:block;box-sizing:border-box;min-height:4.5rem;'
+		. 'position:relative;z-index:10050;width:100%;}'
+		. '#page-top .navigation-wrapper{display:flex;align-items:center;box-sizing:border-box;'
+		. 'min-height:4.5rem;padding:0.5rem 1rem;gap:0.75rem;}'
+		. '#page-top .logo_col{flex:0 0 auto;}'
+		/* Altura fixa (não só max) — reserva espaço idêntico em home e internas. */
+		. '#page-top .custom-logo-link{display:inline-flex;align-items:center;line-height:0;}'
+		. '#page-top .custom-logo-link img.custom-logo{display:block;width:auto;'
+		. 'height:3.6875rem;max-height:3.6875rem;max-width:11rem;}'
+		. '#page-top .main_menu_col{flex:1 1 auto;min-width:0;}'
+		. '#main_menu,ul.main-menu,#menu-menu-principal{display:flex!important;align-items:center!important;'
+		. 'flex-wrap:nowrap!important;margin:0!important;}'
+		. '#main_menu>li>a,ul.main-menu>li>a,#menu-menu-principal>li>a{'
+		. 'display:flex!important;align-items:center!important;box-sizing:border-box!important;'
+		. 'height:2.75rem!important;min-height:2.75rem!important;padding:0 0.85rem!important;'
+		. 'font-family:"Open Sans",sans-serif!important;font-size:0.9375rem!important;font-weight:600!important;'
+		. 'letter-spacing:0.02em!important;line-height:1.2!important;white-space:nowrap!important;'
+		. 'font-synthesis:none!important;}'
+		/* Buscar ancorado à direita — independente da largura dos itens de texto. */
+		. '.ccd-nav-search{display:flex;align-items:center;list-style:none;margin-left:auto!important;}'
+		. '.ccd-nav-search__toggle{display:inline-flex;align-items:center;justify-content:center;'
+		. 'min-width:44px;min-height:44px;padding:0.4rem 0.75rem;box-sizing:border-box;}'
+		. '@media (max-width:767px){'
+		. '#page-top .navigation-bar,#page-top .navigation-wrapper{min-height:5rem;}'
+		. '#page-top .custom-logo-link img.custom-logo{height:2.75rem;max-height:2.75rem;max-width:9rem;}'
+		. '#main_menu>.ccd-nav-search{display:none;}'
+		. '}';
+}
+
+/**
  * Critical CSS do hero/header (home): geometria + overlay antes do CSS async do tema.
  * Espelha regras RF-01/RF-02 do ccd-a11y sem carregar o tema inteiro.
  */
@@ -242,6 +315,7 @@ add_action(
 				. '}';
 		}
 		echo '<style id="ccd-hero-critical">'
+			. ccd_perf_header_nav_critical_css()
 			. '.header-homepage{position:relative!important;isolation:isolate;box-sizing:border-box!important;'
 			. 'overflow:hidden!important;min-height:50rem!important;background-color:#0f2433!important;background-size:cover!important;'
 			. 'background-repeat:no-repeat!important;background-position:50% 0%!important;}'
@@ -276,9 +350,7 @@ add_action(
 );
 
 /**
- * Critical CSS mínimo das páginas internas: reserva geometria de header/nav,
- * breadcrumb, título e primeira dobra antes do theme.bundle async.
- * Não duplica o tema; espelha só o necessário para CLS (Item 3).
+ * Critical CSS mínimo das páginas internas: header/nav (igual à home) + conteúdo.
  */
 add_action(
 	'wp_head',
@@ -288,15 +360,7 @@ add_action(
 		}
 		echo '<style id="ccd-inner-critical">'
 			. 'body{margin:0;}'
-			. '#page-top.header-top{display:block;box-sizing:border-box;}'
-			. '#page-top .navigation-bar{display:block;box-sizing:border-box;min-height:4.5rem;'
-			. 'position:relative;z-index:10000;width:100%;}'
-			. '#page-top .navigation-wrapper{display:flex;align-items:center;box-sizing:border-box;'
-			. 'min-height:4.5rem;padding:0.5rem 1rem;}'
-			. '#page-top .logo_col{flex:0 0 auto;}'
-			. '#page-top .custom-logo-link img.custom-logo{display:block;width:auto;height:auto;'
-			. 'max-height:3.25rem;max-width:11rem;}'
-			. '#page-top .main_menu_col{flex:1 1 auto;}'
+			. ccd_perf_header_nav_critical_css()
 			. '#page{display:block;box-sizing:border-box;}'
 			. '#page-content,#page-content.page-content,#page-content.content{display:block;box-sizing:border-box;padding-top:3.25rem;}'
 			. '.ccd-breadcrumbs{display:block;box-sizing:border-box;min-height:1.75rem;'
@@ -306,13 +370,8 @@ add_action(
 			. '.entry-header,.page-header{display:block;box-sizing:border-box;min-height:2.5rem;}'
 			. 'h1.ccd-post-entry-title,h1.page-title,.entry-header h1{display:block;margin:0 0 0.5rem;'
 			. 'line-height:1.25;font-size:clamp(1.5rem,4vw,2.25rem);}'
-			// height:auto + width/height HTML: o browser reserva ratio intrínseco.
 			. '.post-content-inner img,.entry-content img,.post-item img.wp-post-image{'
 			. 'max-width:100%;height:auto;}'
-			. '@media (max-width:767px){'
-			. '#page-top .navigation-bar,#page-top .navigation-wrapper{min-height:5rem;}'
-			. '#page-top .custom-logo-link img.custom-logo{max-height:2.75rem;max-width:9rem;}'
-			. '}'
 			. '</style>' . "\n";
 	},
 	1

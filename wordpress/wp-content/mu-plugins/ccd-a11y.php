@@ -459,7 +459,7 @@ ul.main-menu > li > a,
 	font-weight: 600 !important;
 	letter-spacing: 0.02em;
 	color: var(--ccd-a11y-ink) !important;
-	line-height: 1.4 !important;
+	line-height: 1.2 !important;
 }
 #main_menu > li:not(.current-menu-item):not(.current_page_item):hover > a,
 #main_menu > li:not(.current-menu-item):not(.current_page_item).hover > a,

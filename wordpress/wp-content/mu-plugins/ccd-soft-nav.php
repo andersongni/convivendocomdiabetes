@@ -16,9 +16,15 @@ add_action(
 		}
 
 		$handle = 'ccd-soft-nav';
-		// 1.2.0: sem interceptacao de clique (SPA removida; ver Cache-Control HTML).
-		wp_register_script( $handle, false, array(), '1.2.0', true );
+		// 1.3.1: offset só no CSS; neutraliza mesmerizeSetHeaderTopSpacing (reflow pós-paint).
+		wp_register_script( $handle, false, array( 'jquery' ), '1.3.1', true );
 		wp_enqueue_script( $handle );
+		/* Antes do inline do tema em jquery: no-op da função que o tema redefine. */
+		wp_add_inline_script(
+			'jquery',
+			'window.ccdHeaderOffsetLocked=true;',
+			'before'
+		);
 		wp_add_inline_script(
 			$handle,
 			<<<'JS'
@@ -26,35 +32,38 @@ add_action(
 	if (window.ccdSoftNavBooted) return;
 	window.ccdSoftNavBooted = true;
 
+	/* Substitui o setHeaderTopSpacing do tema (inline em jquery) após ele registrar. */
+	function lockHeaderSpacing() {
+		window.mesmerizeSetHeaderTopSpacing = function () {
+			/* no-op: padding-top vem de --ccd-header-offset (!important) no CSS. */
+		};
+	}
+	lockHeaderSpacing();
+	/* Tema agenda DomReady+setTimeout(100); reforça no-op depois disso. */
+	setTimeout(lockHeaderSpacing, 0);
+	setTimeout(lockHeaderSpacing, 120);
+	setTimeout(lockHeaderSpacing, 250);
+
 	function syncHeaderOffset() {
 		var headerTop = document.querySelector('#page-top, .header-top');
 		if (!headerTop) return;
 		var height = Math.ceil(headerTop.getBoundingClientRect().height);
 		if (!height) return;
-		/* Folga para o titulo nao colar na borda do menu. */
 		var offset = height + 8;
-		document.documentElement.style.setProperty('--ccd-header-offset', offset + 'px');
-		document.querySelectorAll('.header-wrapper .header-homepage, .header-wrapper .header').forEach(function (el) {
-			el.style.setProperty('padding-top', offset + 'px', 'important');
-		});
-		if (typeof window.mesmerizeSetHeaderTopSpacing === 'function') {
-			window.mesmerizeSetHeaderTopSpacing();
-			document.querySelectorAll('.header-wrapper .header-homepage, .header-wrapper .header').forEach(function (el) {
-				el.style.setProperty('padding-top', offset + 'px', 'important');
-			});
+		var cur = getComputedStyle(document.documentElement).getPropertyValue('--ccd-header-offset').trim();
+		var curPx = cur ? parseFloat(cur) : NaN;
+		if (!isNaN(curPx) && Math.abs(curPx - offset) <= 2) {
+			return;
 		}
+		document.documentElement.style.setProperty('--ccd-header-offset', offset + 'px');
 	}
 	window.ccdSyncHeaderOffset = syncHeaderOffset;
 
-	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', syncHeaderOffset);
-	} else {
-		syncHeaderOffset();
-	}
-	window.addEventListener('resize', syncHeaderOffset);
-	window.addEventListener('load', syncHeaderOffset);
-	setTimeout(syncHeaderOffset, 0);
-	setTimeout(syncHeaderOffset, 150);
+	var resizeTimer = null;
+	window.addEventListener('resize', function () {
+		clearTimeout(resizeTimer);
+		resizeTimer = setTimeout(syncHeaderOffset, 100);
+	});
 })();
 JS
 		);
@@ -92,12 +101,15 @@ add_action(
 		echo <<<'CSS'
 <style id="ccd-soft-nav">
 /*
- * Menu e absolute sobre o hero — padding no first paint (sem esperar JS).
- * 11rem (~176px) cobre logo + menu em 2 linhas; JS afina com --ccd-header-offset.
+ * Menu absolute sobre o hero — padding estável no first paint.
+ * 7.1875rem (115px) = altura medida do #page-top + folga (sem JS pós-paint).
  */
+:root {
+	--ccd-header-offset: 7.1875rem;
+}
 .header-wrapper .header-homepage,
 .header-wrapper .header {
-	padding-top: var(--ccd-header-offset, 11rem) !important;
+	padding-top: var(--ccd-header-offset) !important;
 	box-sizing: border-box;
 }
 #page-top,
@@ -105,10 +117,11 @@ add_action(
 	pointer-events: auto !important;
 	z-index: 10050 !important;
 }
-/*
- * Sem view-transition-name: o clone sticky do menu
- * duplicava ccd-site-nav e abortava a transicao no Edge.
- */
+@media (max-width: 767px) {
+	:root {
+		--ccd-header-offset: 6.5rem;
+	}
+}
 </style>
 CSS;
 

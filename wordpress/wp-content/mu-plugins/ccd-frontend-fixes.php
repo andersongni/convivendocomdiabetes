@@ -168,8 +168,16 @@ ul.offcanvas_menu > li {
 }
 #main_menu > li > a,
 ul.main-menu > li > a,
+#menu-menu-principal > li > a {
+	display: flex !important;
+	align-items: center !important;
+	height: 2.75rem !important;
+	min-height: 2.75rem !important;
+	padding: 0 0.85rem !important;
+	box-sizing: border-box !important;
+	line-height: 1.2 !important;
+}
 ul.dropdown-menu > li > a,
-#menu-menu-principal > li > a,
 #offcanvas_menu > li > a,
 ul.offcanvas_menu > li > a {
 	display: block !important;
@@ -193,6 +201,22 @@ html {
 .navigation-bar.fixto-fixed {
 	pointer-events: auto !important;
 	isolation: isolate;
+}
+
+/* Logo/header estáveis (espelha critical CSS — evita troca pós-async do tema). */
+#page-top .custom-logo-link img.custom-logo {
+	display: block !important;
+	width: auto !important;
+	height: 3.6875rem !important;
+	max-height: 3.6875rem !important;
+	max-width: 11rem !important;
+}
+@media (max-width: 767px) {
+	#page-top .custom-logo-link img.custom-logo {
+		height: 2.75rem !important;
+		max-height: 2.75rem !important;
+		max-width: 9rem !important;
+	}
 }
 
 /*
@@ -263,7 +287,14 @@ add_filter(
 		}
 		$attr['decoding']      = 'async';
 		$attr['fetchpriority'] = 'high';
-		$attr['sizes']         = '(max-width: 767px) 160px, 220px';
+		/* Alinhado ao critical CSS (altura fixa 59px / 44px mobile). */
+		$attr['sizes']         = '(max-width: 767px) 144px, 176px';
+		if ( empty( $attr['width'] ) ) {
+			$attr['width'] = '176';
+		}
+		if ( empty( $attr['height'] ) ) {
+			$attr['height'] = '59';
+		}
 		return $attr;
 	},
 	20,

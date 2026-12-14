@@ -220,24 +220,36 @@ echo "[ci] Hero de categoria sem intro/meta no banner (regressao)..."
 # Tema Mesmerize/EmpowerWP e Yoast precisam estar ativos antes deste smoke
 # (wp-boot so faz fallback se o stylesheet do install fresco nao existir no disco).
 echo "[ci] Ativando tema + Yoast para o smoke de hero..."
-THEME_ACTIVATED=0
-for theme in empowerwp mesmerize; do
-  if docker exec "${WP_NAME}" wp theme activate "${theme}" --allow-root --path=/var/www/html; then
-    THEME_ACTIVATED=1
-    break
-  fi
-done
+echo "[ci] themes on disk:"
+docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/themes/ || true
+# WP 7 pode reintroduzir ipsum no install; remove e forca o par CCD.
+docker exec "${WP_NAME}" bash -lc 'rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* /var/www/html/wp-content/themes/twenty*' || true
+if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/themes/empowerwp/style.css; then
+  echo "[ci] FAIL: empowerwp ausente na imagem"
+  exit 1
+fi
+if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/themes/mesmerize/style.css; then
+  echo "[ci] FAIL: mesmerize ausente na imagem"
+  exit 1
+fi
+docker exec "${WP_NAME}" wp option update stylesheet empowerwp --allow-root --path=/var/www/html
+docker exec "${WP_NAME}" wp option update template mesmerize --allow-root --path=/var/www/html
+docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html || true
+docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-CI_STYLE="$(docker exec "${WP_NAME}" wp option get stylesheet --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
-echo "[ci] stylesheet apos activate+flush=${CI_STYLE}"
-if [ "${THEME_ACTIVATED}" != "1" ] || { [ "${CI_STYLE}" != "empowerwp" ] && [ "${CI_STYLE}" != "mesmerize" ]; }; then
-  echo "[ci] FAIL: nao foi possivel ativar empowerwp/mesmerize (stylesheet=${CI_STYLE})"
-  docker exec "${WP_NAME}" wp theme list --allow-root --path=/var/www/html || true
+CI_STYLE="$(docker exec "${WP_NAME}" wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+CI_TMPL="$(docker exec "${WP_NAME}" wp option get template --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+echo "[ci] stylesheet=${CI_STYLE} template=${CI_TMPL}"
+if [ "${CI_STYLE}" != "empowerwp" ] && [ "${CI_STYLE}" != "mesmerize" ]; then
+  echo "[ci] FAIL: stylesheet CCD nao aplicado (stylesheet=${CI_STYLE})"
+  docker exec "${WP_NAME}" wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html || true
+  docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/themes/ || true
   exit 1
 fi
 docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp option patch update wpseo_titles stripcategorybase true --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 
 CI_CAT_SLUG='ci-hub'

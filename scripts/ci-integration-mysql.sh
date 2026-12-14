@@ -241,14 +241,34 @@ mysql_set_opt() {
     -e "UPDATE wp_options SET option_value='${2}' WHERE option_name='${1}';" >/dev/null
 }
 
+# Redis alloptions envenena activate/switch: workers Apache regravam cache velho
+# depois de UPDATE no MySQL. Desliga o drop-in so durante o setup de tema/plugins.
+REDIS_DROPIN="/var/www/html/wp-content/object-cache.php"
+redis_pause() {
+  echo "[ci] pausando Redis object-cache para setup..."
+  docker exec "${WP_NAME}" bash -lc "
+    if [ -f '${REDIS_DROPIN}' ]; then mv -f '${REDIS_DROPIN}' '${REDIS_DROPIN}.ci-paused'; fi
+    wp config set WP_REDIS_DISABLED true --raw --type=constant --allow-root --path=/var/www/html >/dev/null
+  "
+  docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
+}
+redis_resume() {
+  echo "[ci] reativando Redis object-cache..."
+  docker exec "${WP_NAME}" bash -lc "
+    wp config delete WP_REDIS_DISABLED --type=constant --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+    if [ -f '${REDIS_DROPIN}.ci-paused' ]; then mv -f '${REDIS_DROPIN}.ci-paused' '${REDIS_DROPIN}'; fi
+  "
+  docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
+}
+
+redis_pause
+
 echo "[ci] mysql before: stylesheet=$(mysql_opt stylesheet) template=$(mysql_opt template)"
-# Pai -> filho via WP-CLI (seta current_theme / theme_mods); depois reforco SQL + flush Redis.
+# Pai -> filho via WP-CLI (seta current_theme / theme_mods); reforco SQL sem Redis mentindo.
 docker exec "${WP_NAME}" wp theme activate mesmerize --allow-root --path=/var/www/html || true
 docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html || true
 mysql_set_opt stylesheet empowerwp
 mysql_set_opt template mesmerize
-docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 
 CI_STYLE="$(mysql_opt stylesheet)"
 CI_TMPL="$(mysql_opt template)"
@@ -258,6 +278,7 @@ echo "[ci] mysql stylesheet=${CI_STYLE} template=${CI_TMPL} | wp stylesheet=${WP
 if [ "${CI_STYLE}" != "empowerwp" ] || [ "${CI_TMPL}" != "mesmerize" ]; then
   echo "[ci] FAIL: MySQL nao tem par CCD (stylesheet=${CI_STYLE} template=${CI_TMPL})"
   docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/themes/ || true
+  redis_resume || true
   exit 1
 fi
 # Defaults orfaos so depois do par CCD confirmado no MySQL.
@@ -268,6 +289,7 @@ home_code=$(curl -sS -o /tmp/ci-home-theme.html -w '%{http_code}' --max-time 20 
 if [ "${home_code}" != "200" ] && [ "${home_code}" != "301" ] && [ "${home_code}" != "302" ]; then
   echo "[ci] FAIL: home apos theme switch HTTP ${home_code}"
   docker logs "${WP_NAME}" 2>&1 | tail -n 40 || true
+  redis_resume || true
   exit 1
 fi
 docker exec "${WP_NAME}" wp eval 'echo function_exists("mesmerize_add_kirki_field") ? "kirki_ok" : "kirki_missing";' --allow-root --path=/var/www/html | tr -d '\r' | grep -qx 'kirki_ok'
@@ -276,44 +298,49 @@ echo "[ci] plugins on disk:"
 docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/plugins/ || true
 if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/plugins/wordpress-seo/wp-seo.php; then
   echo "[ci] FAIL: wordpress-seo/wp-seo.php ausente na imagem"
+  redis_resume || true
   exit 1
 fi
-echo "[ci] wp plugin activate wordpress-seo..."
-docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html 2>&1 || true
-# Reforco direto no MySQL: WP-CLI activate + Redis alloptions tem sido flaky no CI fresco.
-docker exec "${MYSQL_NAME}" mysql -uroot -prootpass "${MYSQL_DB}" -e \
-  "UPDATE wp_options SET option_value='a:1:{i:0;s:30:\"wordpress-seo/wp-seo.php\";}' WHERE option_name='active_plugins';" >/dev/null
-docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+echo "[ci] wp plugin activate wordpress-seo (Redis pausado)..."
+docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html 2>&1
+# Garante lista canônica via WP-CLI (serialização correta, sem SQL cru).
+docker exec "${WP_NAME}" wp option update active_plugins '["wordpress-seo/wp-seo.php"]' \
+  --format=json --allow-root --path=/var/www/html
 echo "[ci] mysql active_plugins=$(mysql_opt active_plugins | tr -d '\n' | head -c 160)"
-echo "[ci] probing wordpress-seo load..."
+if ! docker exec "${WP_NAME}" wp plugin is-active wordpress-seo --allow-root --path=/var/www/html; then
+  echo "[ci] FAIL: wordpress-seo nao esta active apos activate (Redis pausado)"
+  docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html || true
+  redis_resume || true
+  exit 1
+fi
 docker exec "${WP_NAME}" wp eval '
-$plugin = WP_PLUGIN_DIR . "/wordpress-seo/wp-seo.php";
-echo "plugin_file=" . ( is_readable( $plugin ) ? "readable" : "MISSING" ) . "\n";
-echo "WP_PLUGIN_DIR=" . WP_PLUGIN_DIR . "\n";
-try {
-  require_once $plugin;
-  echo "require_ok class=" . ( class_exists( "WPSEO_Options" ) ? "yes" : "no" ) . "\n";
-} catch ( Throwable $e ) {
-  echo "require_throw=" . $e->getMessage() . " @ " . $e->getFile() . ":" . $e->getLine() . "\n";
-}
-' --allow-root --path=/var/www/html 2>&1 || true
-docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html 2>&1 | head -n 40 || true
-docker exec "${WP_NAME}" wp eval '
-$db = $GLOBALS["wpdb"]->get_var( "SELECT option_value FROM {$GLOBALS["wpdb"]->options} WHERE option_name=\"active_plugins\" LIMIT 1" );
-echo "db_active_plugins=" . substr( (string) $db, 0, 160 ) . "\n";
-$active = (array) get_option( "active_plugins", array() );
-echo "get_option_active_plugins=" . implode( ",", $active ) . "\n";
 if ( ! class_exists( "WPSEO_Options" ) ) {
-  fwrite( STDERR, "no WPSEO_Options after mysql activate\n" );
+  fwrite( STDERR, "WPSEO_Options ausente apos activate (Redis pausado)\n" );
   exit( 1 );
 }
 WPSEO_Options::set( "enable_xml_sitemap", true );
 WPSEO_Options::set( "stripcategorybase", true );
+$wpseo = get_option( "wpseo", array() );
+if ( ! is_array( $wpseo ) ) { $wpseo = array(); }
+$wpseo["enable_xml_sitemap"] = true;
+update_option( "wpseo", $wpseo, false );
+$titles = get_option( "wpseo_titles", array() );
+if ( ! is_array( $titles ) ) { $titles = array(); }
+$titles["stripcategorybase"] = true;
+update_option( "wpseo_titles", $titles, false );
 echo "yoast_strip=" . var_export( WPSEO_Options::get( "stripcategorybase" ), true ) . "\n";
 ' --allow-root --path=/var/www/html
-docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+
+redis_resume
+
+# Confirma que, com Redis de volta, o plugin continua carregando.
+docker exec "${WP_NAME}" wp eval '
+if ( ! class_exists( "WPSEO_Options" ) ) {
+  fwrite( STDERR, "WPSEO_Options sumiu apos reativar Redis\n" );
+  exit( 1 );
+}
+echo "yoast_after_redis strip=" . var_export( WPSEO_Options::get( "stripcategorybase" ), true ) . "\n";
+' --allow-root --path=/var/www/html
 
 CI_CAT_SLUG='ci-hub'
 CI_CAT_MARKER='CCD_CI_CATEGORY_INTRO_MUST_NOT_APPEAR_IN_HERO'

@@ -13,12 +13,9 @@ echo "[ci-seed] tema + plugins SEO..."
   || "${WP[@]}" theme activate mesmerize >/dev/null 2>&1 \
   || true
 echo "[ci-seed] ativando wordpress-seo..."
+# Preferir option update JSON (serialização WP) — SQL cru + Redis alloptions é flaky.
 "${WP[@]}" plugin activate wordpress-seo 2>&1 || true
-# Reforco MySQL (mesmo padrao do smoke de hero): evita active_plugins vazio no Redis/DB.
-docker exec "${MYSQL_NAME:-ccd-ci-mysql}" mysql -uroot -prootpass wordpress -e \
-  "UPDATE wp_options SET option_value='a:1:{i:0;s:30:\"wordpress-seo/wp-seo.php\";}' WHERE option_name='active_plugins';" >/dev/null 2>&1 \
-  || docker exec ccd-ci-mysql mysql -uroot -prootpass wordpress -e \
-  "UPDATE wp_options SET option_value='a:1:{i:0;s:30:\"wordpress-seo/wp-seo.php\";}' WHERE option_name='active_plugins';" >/dev/null
+"${WP[@]}" option update active_plugins '["wordpress-seo/wp-seo.php"]' --format=json 2>&1 || true
 "${WP[@]}" cache flush >/dev/null 2>&1 || true
 if ! "${WP[@]}" plugin is-active wordpress-seo; then
   echo "[ci-seed] FAIL: wordpress-seo nao esta active"

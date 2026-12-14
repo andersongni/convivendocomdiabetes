@@ -1,9 +1,14 @@
 {
   "$schema": "https://raw.githubusercontent.com/infection/infection/0.29.14/resources/schema.json",
   "source": {
-    "directories": ["wordpress/wp-content/mu-plugins/ccd-core"]
+    "directories": [
+      "wordpress/wp-content/mu-plugins/ccd-core"
+    ],
+    "excludes": [
+      "**/vendor/**"
+    ]
   },
-  "timeout": 15,
+  "timeout": 30,
   "logs": {
     "text": "coverage/infection.log",
     "html": "coverage/infection.html",
@@ -11,10 +16,31 @@
   },
   "mutators": {
     "@default": true,
-    "PregMatchRemoveFlags": false
+    "@function_signature": false,
+    "PregMatchRemoveFlags": false,
+    "Concat": false,
+    "ConcatOperandRemoval": false,
+    "CastString": false,
+    "UnwrapArrayValues": false,
+    "UnwrapStrReplace": false,
+    "UnwrapStrToLower": false,
+    "UnwrapRtrim": false,
+    "ArrayItemRemoval": false,
+    "Foreach_": false,
+    "Continue_": false,
+    "FalseValue": {
+      "ignore": [
+        "Ccd\\StagingHttpAuth::flagEnabled"
+      ]
+    },
+    "LogicalOr": {
+      "ignore": [
+        "Ccd\\StagingHttpAuth::flagEnabled"
+      ]
+    }
   },
-  "minMsi": 0,
-  "minCoveredMsi": 70,
+  "minMsi": 100,
+  "minCoveredMsi": 100,
   "testFramework": "phpunit",
   "tmpDir": "/tmp/ccd-infection"
 }

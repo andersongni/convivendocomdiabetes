@@ -19,7 +19,7 @@ Código, templates, tema filho, plugin próprio, componentes, CSS/JS, busca, nav
 ## Antes de codar
 
 1. Leia esta página, as regras em `.cursor/rules/` e a tarefa da sprint atual.
-2. Confirme branch `jornada-melhorias-local`, localhost primeiro; Railway **production** não recebe escrita. Staging Railway só após recursos aprovados (D-2).
+2. Confirme branch `jornada-melhorias-local`, localhost primeiro; push dispara CI completo e só então deploy no Railway **staging** (Wait for CI). Railway **production** só via PR/`merge` em `main` (sem push direto). Ver `docs/CI.md`.
 3. Mapeie tema ativo, tema filho, plugins e processo de build antes de propor mudanças. Não presuma a stack.
 4. Para qualquer tarefa que toque vários arquivos, apresente um plano e aguarde aprovação.
 5. Se faltar uma decisão do cliente/editor (ex.: público prioritário, categorias oficiais, destino de `/diabetes/`), registre a pergunta e siga apenas com o que não depende dela.
@@ -65,7 +65,7 @@ Registro canônico: `docs/decisoes-sprint-0.md`.
 | ID | Resumo |
 |----|--------|
 | **D-1** | Congelar escritas editoriais automáticas (`ccd-seo-editorial` / content / boost). Sem bump de `CCD_SEO_*_VERSION`. Visual/filtros permanecem. |
-| **D-2** | Local + staging Railway (`jornada-melhorias-local`); push só dessa branch; production/`main` congelados até publicação final. |
+| **D-2** | Local → push `jornada-melhorias-local` → CI → staging (Wait for CI); produção só por PR/`merge` em `main` após publicação final. |
 | **D-3** | Blog: paginação numerada acessível como base (sem scroll infinito automático). |
 | **D-4** | Busca nativa WordPress (`?s=`), sem plugin novo na primeira entrega. |
 
@@ -78,9 +78,9 @@ Registro canônico: `docs/decisoes-sprint-0.md`.
 
 ## Ambiente da jornada (D-2)
 
-- Branch única: **`jornada-melhorias-local`**. Push permitido **somente** dessa branch → `origin` (staging). Sem push/merge para `main` e sem escrita no Railway **production** até a **publicação final**.
+- Branch de jornada: **`jornada-melhorias-local`**. Push → CI verde → Railway staging (`checkSuites`). Sem push direto para `main` (ruleset); produção só após PR/`merge`.
 - Local: Docker Compose, `http://localhost:8080` / `http://127.0.0.1:8080`. Portas só em **127.0.0.1**.
-- Staging: environment Railway `staging` (público, auth de acesso, noindex, safe-mode) — ver `docs/STAGING.md`.
+- Staging: environment Railway `staging` (público, auth de acesso, noindex, safe-mode) + smoke pós-deploy — ver `docs/STAGING.md` e `docs/CI.md`.
 - **Safe-mode local** (`CCD_LOCAL_SAFE_MODE=1`): e-mail Mailpit/log; HTTP Google/Drive bloqueado.
 - **Staging**: `CCD_STAGING_SAFE_MODE=1`, `WP_ENVIRONMENT_TYPE=staging`; Drive/newsletter/SMTP reais off.
 - **Drive desligado** no local/staging: `CCD_BACKUP_DRIVE_DISABLE` e/ou safe-mode.

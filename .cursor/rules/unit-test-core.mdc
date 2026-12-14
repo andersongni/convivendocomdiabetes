@@ -1,26 +1,32 @@
 ---
-description: Contratos PHPUnit no nucleo dos mu-plugins (libs/helpers)
-globs: wordpress/wp-content/mu-plugins/ccd-core/**/*.php,wordpress/wp-content/mu-plugins/**/*-lib.php,wordpress/wp-content/mu-plugins/ccd-migration-option.php,tests/Unit/**/*.php
+description: Contratos PHPUnit no escopo do coverage gate (modelo A)
+globs: wordpress/wp-content/mu-plugins/ccd-core/**/*.php,wordpress/wp-content/mu-plugins/**/*-lib.php,wordpress/wp-content/plugins/ccd-backup/**/*.php,tests/Unit/**/*.php
 alwaysApply: false
 ---
 
-# Unit tests — núcleo CCD
+# Unit tests — gate modelo A (CCD)
 
 **mu-plugin** = must-use plugin (`wp-content/mu-plugins/`), carregado sempre pelo WordPress.
 
-## Ao mudar código do núcleo
+## Escopo medido (`phpunit.xml.dist`) — 100% lines no CI
 
-Arquivos medidos em `phpunit.xml.dist` (coverage “core”) e helpers `*-lib.php`:
+- `mu-plugins/ccd-core/**`
+- `ccd-page-cache-lib.php`, `ccd-editorial-freeze-lib.php`, `ccd-env-urls-lib.php`
+- `plugins/ccd-backup/**`
 
-- Incluir ou atualizar teste em `tests/Unit/` no **mesmo PR**
-- Preferir funções puras / contratos (como `PageCacheContractTest`, `SeoMigrationContractTest`)
-- Não exigir % global de todos os mu-plugins; glue WP fica nos smokes (`scripts/ci-*-smoke.sh`) / E2E
+Glue `ccd-*.php` fora dessa lista: smokes/E2E/CodeQL (não entra no %).
+
+## Ao mudar código do escopo
+
+- Incluir ou atualizar teste em `tests/Unit/` no **mesmo commit/PR**
+- Preferir classes puras em `ccd-core/`
+- Carregar `ccd-backup` via `tests/load-ccd-backup.php` nos testes (não no bootstrap pré-PCOV)
 
 ## Comandos
 
 ```bash
 composer test
-composer test:coverage          # nucleo (phpunit.xml.dist)
-composer test:coverage:full     # todos mu-plugins (diagnostico)
-composer test:mutation          # Infection so em ccd-page-cache-lib (opcional)
+composer test:coverage          # gate modelo A
+composer test:coverage:full     # diagnóstico todos mu-plugins
+composer test:mutation          # Infection ccd-core, MSI 100%
 ```

@@ -44,10 +44,13 @@ Comportamento (`ccd-staging-safe-mode.php`):
 
 ## Como promover código
 
-1. Validar no localhost.
+1. Validar no localhost (`docker compose`, `http://localhost:8080`).
 2. Commit em `jornada-melhorias-local`.
 3. `git push origin jornada-melhorias-local` (hook bloqueia `main`).
-4. Acompanhar deploy só no environment `staging`.
+4. **CI completo** no GitHub (lint, PHPUnit+coverage 100% modelo A, Infection, build/smokes/E2E) deve ficar verde no SHA.
+5. Railway **staging** só faz deploy após **Wait for CI** (`checkSuites: true`) nesse SHA.
+6. Smoke pós-deploy staging: Actions **Smoke staging** (`repository_dispatch` / manual) — Basic auth, noindex, health. Secrets: `CCD_STAGING_HTTP_USER` / `CCD_STAGING_HTTP_PASS` (nunca em log/docs).
+7. Produção: só via **PR → `main`** com checks verdes + merge (sem push direto). Ver [`docs/CI.md`](./CI.md).
 
 ## Dados sanitizados
 

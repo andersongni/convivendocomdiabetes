@@ -1,0 +1,34 @@
+name: Smoke staging
+
+# Não usar on.push / workflow_run no SHA do CI: Wait for CI no Railway
+# esperaria este smoke e o smoke esperaria o deploy → deadlock.
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [railway-staging-deploy]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-staging
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: staging auth + noindex
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Smoke staging
+        env:
+          CCD_STAGING_HTTP_USER: ${{ secrets.CCD_STAGING_HTTP_USER }}
+          CCD_STAGING_HTTP_PASS: ${{ secrets.CCD_STAGING_HTTP_PASS }}
+          STAGING_BASE: ${{ vars.STAGING_BASE }}
+        run: |
+          set -euo pipefail
+          chmod +x scripts/smoke-staging.sh
+          # STAGING_BASE opcional (vars); script tem default público do staging.
+          ./scripts/smoke-staging.sh

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, jornada-melhorias-local]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -48,47 +48,108 @@ jobs:
         with:
           php-version: '8.3'
           coverage: pcov
+          extensions: mysqli
           tools: composer:v2
 
-      - name: Composer install + PHPUnit (coverage do nucleo)
+      - name: Composer install + PHPUnit (coverage gate 100%)
         run: |
           set -euo pipefail
           composer install --no-interaction --prefer-dist --no-progress
           mkdir -p coverage
-          # phpunit.xml.dist mede so helpers/contratos (nao todos os mu-plugins).
           php -d pcov.directory="$PWD" vendor/bin/phpunit --colors=always \
             --coverage-text \
             --coverage-html=coverage/html \
             --coverage-clover=coverage/clover.xml \
             | tee coverage/phpunit.out
           {
-            echo "## PHPUnit coverage (nucleo)"
+            echo "## PHPUnit coverage (modelo A)"
             echo ""
             echo '```'
-            # Job Summary e Markdown: strip ANSI (--colors=always no log do Actions).
             sed -n '/Code Coverage Report/,/^$/p' coverage/phpunit.out \
               | sed -E 's/\x1B\[[0-9;]*[A-Za-z]//g' \
               || true
             echo '```'
             echo ""
-            echo "Artifact: **phpunit-coverage-core** (HTML + Clover)."
+            echo "Artifact: **phpunit-coverage-gate** (HTML + Clover)."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload coverage artifact (nucleo)
+      - name: Coverage gate 100% lines
+        run: |
+          set -euo pipefail
+          php -r '
+            $x = simplexml_load_file("coverage/clover.xml");
+            if (!$x) { fwrite(STDERR, "missing clover\n"); exit(1); }
+            $m = $x->project->metrics;
+            $stmt = (int) $m["statements"];
+            $cov = (int) $m["coveredstatements"];
+            $pct = $stmt > 0 ? (100.0 * $cov / $stmt) : 0.0;
+            echo "statements=$stmt covered=$cov pct=" . number_format($pct, 2) . "\n";
+            if ($stmt < 1 || $cov < $stmt) {
+              fwrite(STDERR, "FAIL: line coverage below 100%\n");
+              exit(1);
+            }
+            echo "OK coverage 100%\n";
+          '
+
+      - name: Upload coverage artifact
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: phpunit-coverage-core
+          name: phpunit-coverage-gate
           path: |
             coverage/html
             coverage/clover.xml
+            coverage/phpunit.out
+          if-no-files-found: warn
+          retention-days: 14
+
+  infection:
+    name: Infection (CCD)
+    runs-on: ubuntu-24.04
+    needs: unit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: pcov
+          extensions: mysqli
+          tools: composer:v2
+
+      - name: Composer install + Infection
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --prefer-dist --no-progress
+          mkdir -p coverage
+          php -d pcov.directory="$PWD" vendor/bin/infection \
+            --threads=max \
+            --configuration=infection.json.dist \
+            --min-msi=100 \
+            --min-covered-msi=100 \
+            --initial-tests-php-options="-d pcov.directory=$PWD" \
+            --show-mutations \
+            | tee coverage/infection-ci.out
+
+      - name: Upload Infection artifact
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: infection-report
+          path: |
+            coverage/infection.log
+            coverage/infection.html
+            coverage/infection-summary.log
+            coverage/infection-ci.out
           if-no-files-found: warn
           retention-days: 14
 
   build:
     name: Build + smoke + integration
     runs-on: ubuntu-24.04
-    needs: [lint, unit]
+    needs: [lint, unit, infection]
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -118,7 +179,6 @@ jobs:
         run: |
           set -euo pipefail
           docker rm -f ccd-ci-smoke >/dev/null 2>&1 || true
-          # Entrypoint de prod exige DB; Apache sozinho basta para /ccdhealth.
           docker run -d --name ccd-ci-smoke -p 18080:80 \
             --entrypoint apache2-foreground \
             convivendocomdiabetes:ci
@@ -141,7 +201,6 @@ jobs:
           done
           [ "$ok" = "1" ]
 
-          # Nao deve ser redirect (Railway nao segue 301).
           loc=$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 3 \
             http://127.0.0.1:18080/ccdhealth || true)
           if [ -n "$loc" ]; then

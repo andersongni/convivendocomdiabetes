@@ -1,103 +1,121 @@
 # CI / CD — Convivendo com Diabetes
 
-## Fluxo
+## Fluxo (staging-first)
 
 ```
-localhost → push/PR main → CI → Railway production (checkSuites)
-                              ↓
-                       Smoke production (agenda / manual / repository_dispatch)
+localhost → push jornada-melhorias-local → CI completo
+        → Railway staging (Wait for CI / checkSuites)
+        → Smoke staging (repository_dispatch / manual)
+        → PR para main → CI + CodeQL
+        → merge → Railway production (Wait for CI)
+        → Smoke production (repository_dispatch / cron / manual)
 ```
 
-Validação pré-produção é no **localhost** (`docker compose`, `http://localhost:8080`). Não há environment staging no pipeline.
+Push direto para `main` é bloqueado por ruleset/branch protection. Produção só muda após merge do PR com checks verdes.
 
-O smoke de produção **não** roda no mesmo `push` do CI. Se rodasse, o Wait for CI do Railway esperaria o smoke, e o smoke esperaria o deploy → deadlock.
+## Anti-deadlock (Wait for CI)
+
+O Wait for CI do Railway espera check suites do **mesmo SHA** disparadas por **push/PR**.
+
+Smoke staging/produção **não** usam `on.push` nem `workflow_run` nesse SHA. Triggers seguros:
+
+- `repository_dispatch` (webhook Railway `Deployment.deployed`)
+- `schedule` / `workflow_dispatch`
+
+Se o smoke rodasse no push do CI, o Wait for CI esperaria o smoke e o smoke esperaria o deploy.
 
 ## CI (`.github/workflows/ci.yml`)
 
-| Etapa | O que valida |
-|-------|----------------|
-| PHP lint | `mu-plugins` + `ccd-backup` |
-| PHPUnit | Contratos do **núcleo** dos mu-plugins (`tests/Unit`); coverage pcov do núcleo no log/Summary + artifact `phpunit-coverage-core` |
-| Build | Dockerfile de produção |
-| `/ccdhealth` | Liveness estático, sem DB, sem 301 |
-| `/ccdready` | Readiness MySQL (gate blue/green no Railway) |
-| MySQL+Redis integration | `wp-boot` + `/login` + www→apex 301 + Redis auth + degradacao + **hero de categoria** |
-| Seed + SEO smoke | Conteúdo mínimo + old-slug + robots/sitemap/metas/`/diabetes/` (`scripts/ci-seed-content.sh`, `ci-seo-smoke.sh`) |
-| UX smoke | Admin CLI, comentários, upload, blog/contato/nav (`scripts/ci-ux-smoke.sh`) |
-| Playwright E2E | Caminhos críticos no mesmo stack (`e2e/`) |
+Triggers: `push` em `main` e `jornada-melhorias-local`, `pull_request` → `main`, `workflow_dispatch`.
 
-Script local da integração: `scripts/ci-integration-mysql.sh` (precisa da imagem `convivendocomdiabetes:ci`).
+| Check name (estável) | O que valida |
+|----------------------|--------------|
+| **PHP lint (CCD)** | `mu-plugins` + `ccd-backup` |
+| **PHPUnit (mu-plugin helpers)** | Unitários + **coverage gate 100%** (modelo A) |
+| **Infection (CCD)** | MSI / Covered MSI **100%** em `ccd-core/` |
+| **Build + smoke + integration** | Docker build, `/ccdhealth`, MySQL+Redis, SEO/UX/private-cache, Playwright E2E |
 
-Para pular E2E localmente: `CCD_CI_SKIP_E2E=1 ./scripts/ci-integration-mysql.sh`.
+### Coverage gate — modelo A (Checkpoint CI-A)
 
-Blue/green / overlap: [BLUE_GREEN.md](./BLUE_GREEN.md).
+Incluídos (falha se lines &lt; 100%):
 
-### O que é mu-plugin?
+- `wordpress/wp-content/mu-plugins/ccd-core/**`
+- `ccd-page-cache-lib.php`, `ccd-editorial-freeze-lib.php`, `ccd-env-urls-lib.php`
+- `wordpress/wp-content/plugins/ccd-backup/**`
 
-**mu-plugin** (*must-use plugin*): PHP em `wordpress/wp-content/mu-plugins/` que o WordPress **sempre** carrega (não precisa ativar em Plugins). No CCD é onde vive a lógica versionada do site (SEO, cache, login, a11y…).
+Excluídos do % (ainda lint + smoke/E2E + CodeQL) — lista aprovada no CI-A:
 
-### PHPUnit (local) — cobertura do núcleo
+- Glue procedural `ccd-*.php` restante (HTML/SEO/infra/boot), ver inventário no Checkpoint CI-A
+- `advanced-cache.php` (drop-in fino; lógica em `ccd-core` / `PageCacheEarly` + `StagingHttpAuth`)
+- `mu-plugins/assets/admin/ccd-admin-menu-flyout.js` (sem unitário; sem Stryker)
 
-O `phpunit.xml.dist` mede só o **núcleo testável** (libs/helpers/contratos), não os ~5k linhas de glue WP/HTML. Assim o % é acionável.
-
-| Arquivo / área | Papel |
-|----------------|--------|
-| `ccd-core/*` (ex.: `PageCacheGuard.php`) | **Único escopo do % de coverage** — classes puras |
-| `ccd-page-cache-lib.php` + demais mu-plugins | Testados por Unit/smokes; não entram no % (extrair para `ccd-core/` ao endurecer) |
+Artifact: **phpunit-coverage-gate** (HTML + Clover).
 
 ```bash
 composer install
 composer test
-composer test:coverage        # nucleo → coverage/html + clover.xml (precisa pcov/xdebug)
-composer test:coverage:full   # todos mu-plugins (diagnostico; % baixo e esperado)
-composer test:mutation        # Infection em ccd-core/PageCacheGuard (MSI coberto >= 70)
+composer test:coverage
+composer test:mutation   # Infection: min-msi=100 / min-covered-msi=100
 ```
 
-No CI, o job `unit` imprime o resumo no log e no **Job Summary**, e sobe o artifact **phpunit-coverage-core** (HTML + Clover, 14 dias).
+Equivalentes Infection: [`docs/mutation-equivalents.md`](./mutation-equivalents.md).
 
-Mutation testing (Infection) é **opcional/local** (`composer test:mutation`) — não roda em todo push (custo). Escopo: `mu-plugins/ccd-core/`.
+### Stryker (JS/TS)
 
-### Regressoes cobertas
+**Não** há gate Stryker nesta entrega. Único JS próprio (`ccd-admin-menu-flyout.js`) sem suite unitária; Playwright E2E não conta para mutation. Não se inventa teste artificial só para rodar Stryker.
 
-- Redis com `requirepass` sem `WP_REDIS_PASSWORD` **nao** pode derrubar `/ccdhealth` (boot degrada sem object-cache).
-- Hero de categoria **nao** pode renderizar `.ccd-category-intro` nem a meta/descricao do termo no banner (altura + mensagem indevida). O CI cria a categoria `ci-hub` com marker e falha se o texto aparecer no hero.
-- Hub visual de categoria (`.ccd-hub-pillars` / “Pilares” / “Antes das receitas”) **nao** deve aparecer no HTML. PHPUnit (`EditorialHubTest`) + SEO smoke em `/diabetes/` e `/receitas/`.
-- `/diabetes/` **nao** redireciona para post com `_wp_old_slug=diabetes` (seed + SEO smoke + E2E).
-- `/category/diabetes/` → **301** limpo para `/diabetes/` (Yoast stripcategorybase).
-- Metas uteis em blog/contato/clipping/hipoglicemia; pilares editoriais; schema Organization (E-E-A-T).
+### O que é mu-plugin?
+
+**mu-plugin** (*must-use plugin*): PHP em `wordpress/wp-content/mu-plugins/` que o WordPress **sempre** carrega. No CCD é onde vive a lógica versionada do site.
+
+### Regressões cobertas (smoke/E2E/unit)
+
+- Redis com `requirepass` sem password não derruba `/ccdhealth`
+- Hero de categoria sem intro/meta no banner
+- Hub visual de categoria ausente no HTML
+- `/diabetes/` sem redirect por old-slug; `/category/diabetes/` → 301
+- Metas úteis; schema Organization
+
+## Smoke staging (`.github/workflows/smoke-staging.yml`)
+
+Secrets (nomes): `CCD_STAGING_HTTP_USER`, `CCD_STAGING_HTTP_PASS`. Nunca logar senha.
+
+Valida: 401 sem auth; `/ccdhealth`+`/ccdready` 200; home/internas/post/busca 200 com auth; noindex; `robots.txt` Disallow.
+
+Triggers: `repository_dispatch` (`railway-staging-deploy`), `workflow_dispatch`.
+
+Script: `scripts/smoke-staging.sh`.
+
+### Ignore de coverage permitido
+
+Somente guards mortos em runtime de teste, documentados aqui (não são exclusão silenciosa de lógica):
+
+- `if ( ! defined( 'ABSPATH' ) ) { exit; }` em libs/plugin (`@codeCoverageIgnore`)
+- shells `if ( ! function_exists( … ) )` / `if ( ! defined( … ) )` one-shot, quando inevitáveis
+- `exit` imediatamente após `wp_safe_redirect` / `wp_redirect` / download (stubs de teste lançam exceção antes do `exit`)
+- `fread === false` / `scandir` não-array / `array_pop === null` / `rel === ''` em I/O defensivo (impraticável forçar no PHPUnit)
+
+Lógica de negócio (Drive/Export/Import/Ajax/Admin/Crypto) **não** pode usar ignore para fechar o gate.
 
 ## Smoke production (`.github/workflows/smoke-prod.yml`)
 
-Alvos:
+Apex health + www→301. Triggers: cron 6h, manual, `repository_dispatch` (`railway-deploy`). Script: `scripts/smoke-prod.sh`.
 
-- `https://convivendocomdiabetes.com/ccdhealth` → 200 `ok`
-- `https://convivendocomdiabetes.com/ccdready` → 200 `ok` (MySQL)
-- Home e `/login` no apex → 200
-- `https://www.convivendocomdiabetes.com/` → **301** para o apex
+### Pós-deploy via Railway
 
-Triggers: cron 6h, `workflow_dispatch`, `repository_dispatch` (`railway-deploy`).
-
-Script: `scripts/smoke-prod.sh`.
-
-### Pós-deploy via Railway (opcional)
-
-1. Crie um Personal Access Token (classic) no GitHub com escopo `repo` (ou fine-grained: Actions write no repo).
-2. No GitHub: secret do repositório `SMOKE_DISPATCH_TOKEN` = esse token (só se for chamar a API de outro lugar; o webhook Railway usa o token no header).
-3. No Railway → Project → Webhooks → Add:
-   - URL: `https://api.github.com/repos/andersongni/convivendocomdiabetes/dispatches`
-   - Events: `Deployment.deployed` (e opcionalmente `Deployment.redeployed`)
-   - Header customizado: `Authorization: Bearer <token>`
-   - Header: `Accept: application/vnd.github+json`
-   - Body não é configurável em todos os planos; se o Railway só POSTar o payload próprio, use um proxy (Cloudflare Worker / small function) que traduza para:
-
-```json
-{ "event_type": "railway-deploy", "client_payload": {} }
-```
-
-Alternativa simples: rodar **Actions → Smoke production → Run workflow** após um deploy sensível, ou confiar no cron de 6h.
+1. PAT GitHub com escopo Actions/`repo` (só no dashboard Railway — nunca no Git).
+2. Webhook Railway → `https://api.github.com/repos/andersongni/convivendocomdiabetes/dispatches`, evento `Deployment.deployed`.
+3. Headers no dashboard: `Authorization: Bearer <PAT>`, `Accept: application/vnd.github+json`, `Content-Type: application/json`.
+4. Body: `{ "event_type": "railway-staging-deploy" }` ou `"railway-deploy"` (filtrar env staging vs production no proxy/body). Sem Auth → 401.
 
 ## CodeQL / Terraform
 
-- **CodeQL first-party** (`.github/workflows/codeql.yml`): PRs + cron; so first-party + `security-extended` (fora do gate Wait for CI).
-- **CodeQL** (default setup do GitHub): scan mais amplo do repo com suite `default` — nome diferente de proposito.
-- Terraform: validate em paths; apply só via `workflow_dispatch`.
+- **CodeQL first-party**: PRs + cron (fora do Wait for CI de push na jornada).
+- Terraform: validate em paths; apply só `workflow_dispatch`.
+
+## Railway
+
+| Env | Branch | Wait for CI (`checkSuites`) |
+|-----|--------|------------------------------|
+| staging (`ccd-staging-wp`) | `jornada-melhorias-local` | **true** |
+| production | `main` | **true** |

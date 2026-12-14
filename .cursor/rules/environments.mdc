@@ -7,34 +7,35 @@ alwaysApply: true
 
 ## Regra da jornada atual — D-2 (local + staging; produção congelada)
 
-Desenvolvimento na branch única `jornada-melhorias-local`. Homologação pública no Railway **staging**. Produção permanece intocada até a publicação final aprovada.
+Desenvolvimento na branch `jornada-melhorias-local`. Homologação no Railway **staging** após CI verde (Wait for CI). Produção só via PR/`merge` em `main` após publicação final.
 
 Nesta fase é **proibido**:
 
-- push/PR/merge para a `main`;
-- deploy, escrita ou sync que atinja o environment Railway **`production`**;
+- push direto / force-push / delete da `main` (ruleset GitHub);
+- deploy, escrita ou sync que atinja o environment Railway **`production`** sem merge em `main`;
 - sincronização staging → produção;
-- alteração de variáveis, volumes, banco ou domínio de produção.
+- alteração de variáveis, volumes, banco ou domínio de produção fora da publicação final.
 
-É **permitido** (após Checkpoint A / aprovação de recursos):
+É **permitido**:
 
-- push **somente** de `jornada-melhorias-local` → `origin` para alimentar o staging;
-- criar/configurar/deploy no environment Railway **`staging`** (services, vars e volumes **próprios**, sem compartilhar secrets com produção).
+- push de `jornada-melhorias-local` → `origin` (CI → staging);
+- PR para `main` com checks obrigatórios (sem exigir approval de segunda pessoa no fluxo solo);
+- configurar environment Railway **`staging`** (resources próprios).
 
 ## Escopo de trabalho (fluxo)
 
-1. **Desenvolver e validar no localhost** (`docker compose`, `http://localhost:8080` / `http://127.0.0.1:8080`).
-2. **Promover para staging** via push da branch `jornada-melhorias-local` (environment Railway `staging`).
-3. **Promover para produção** via merge/`push` na `main` (environment Railway `production`) — **somente após aprovação da publicação final**.
-4. **Estrutura de banco**: migrations versionadas em `db/` (não editar produção “na mão”).
-5. **Produção pública**: `https://convivendocomdiabetes.com`. `www` → 301 para o apex.
+1. **Localhost** (`docker compose`, `http://localhost:8080`).
+2. **Push** `jornada-melhorias-local` → **CI completo** → Railway **staging** (`checkSuites`) → smoke staging.
+3. **PR → `main`** → CI + CodeQL → merge → Railway **production** → smoke production — só após publicação final.
+4. **Banco**: migrations em `db/`.
+5. **Produção**: `https://convivendocomdiabetes.com` (`www` → 301 apex).
 
 ## Ordem obrigatória
 
 1. Aplicar / sincronizar no **localhost** (`docker compose`, sync mu-plugins se preciso: `.\scripts\sync-local-wp-content.ps1`).
 2. Verificar em `http://localhost:8080`.
-3. Push de `jornada-melhorias-local` → staging (quando aplicável).
-4. Produção: só com aprovação expressa da publicação final.
+3. Push de `jornada-melhorias-local` → aguardar CI verde → staging.
+4. Produção: PR/`merge` em `main` só com aprovação expressa da publicação final.
 
 ## Alvos válidos
 

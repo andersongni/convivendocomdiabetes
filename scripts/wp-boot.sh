@@ -241,44 +241,54 @@ fi
 wp site switch-language pt_BR --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 wp option update WPLANG pt_BR --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 
-# Site CCD: empowerwp (filho) + mesmerize (pai). WP 7+ instala "ipsum" no core install
-# fresco — remove do disco e forca o par CCD (hero .hero-title / Mesmerize).
-rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* \
-  /var/www/html/wp-content/themes/twenty* 2>/dev/null || true
+# Site CCD: empowerwp (filho) + mesmerize (pai). WP 7+ instala "ipsum" no core install.
+# Nao apagar ipsum ANTES do switch — filho sem pai carrega e fatala (mesmerize_add_kirki_field).
+# `wp theme activate` seta stylesheet+template atomicamente a partir do header Template:.
 CURRENT_THEME="$(wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
-case "${CURRENT_THEME}" in
-  empowerwp|mesmerize)
-    if [ -f "/var/www/html/wp-content/themes/${CURRENT_THEME}/style.css" ]; then
-      echo "[wp] Mantendo tema ativo: ${CURRENT_THEME}"
-    else
-      CURRENT_THEME=""
-    fi
-    ;;
-  *)
-    echo "[wp] Tema atual '${CURRENT_THEME:-vazio}' fora do par CCD — ativando empowerwp/mesmerize"
-    CURRENT_THEME=""
-    ;;
-esac
-if [ -z "${CURRENT_THEME}" ]; then
+CURRENT_TMPL="$(wp option get template --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+NEED_THEME_SWITCH=1
+if [ "${CURRENT_THEME}" = "empowerwp" ] && [ "${CURRENT_TMPL}" = "mesmerize" ] \
+  && [ -f /var/www/html/wp-content/themes/empowerwp/style.css ] \
+  && [ -f /var/www/html/wp-content/themes/mesmerize/style.css ]; then
+  echo "[wp] Mantendo tema ativo: empowerwp (pai mesmerize)"
+  NEED_THEME_SWITCH=0
+elif [ "${CURRENT_THEME}" = "mesmerize" ] && [ -f /var/www/html/wp-content/themes/mesmerize/style.css ]; then
+  echo "[wp] Tema mesmerize ativo — promovendo filho empowerwp se existir"
+fi
+if [ "${NEED_THEME_SWITCH}" = "1" ]; then
   THEME_OK=0
-  if [ -f /var/www/html/wp-content/themes/empowerwp/style.css ] \
-    && [ -f /var/www/html/wp-content/themes/mesmerize/style.css ]; then
-    echo "[wp] Forcando stylesheet=empowerwp template=mesmerize"
-    # option update evita falha silenciosa de `theme activate` com object-cache Redis.
-    wp option update stylesheet empowerwp --allow-root --path=/var/www/html || true
-    wp option update template mesmerize --allow-root --path=/var/www/html || true
-    wp theme activate empowerwp --allow-root --path=/var/www/html || true
+  if [ -f /var/www/html/wp-content/themes/mesmerize/style.css ]; then
+    # Pai primeiro (garante funcoes Kirki), depois filho.
+    echo "[wp] Ativando mesmerize (pai)"
+    wp theme activate mesmerize --allow-root --path=/var/www/html || true
     wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-    CURRENT_THEME="$(wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
-    if [ "${CURRENT_THEME}" = "empowerwp" ] || [ "${CURRENT_THEME}" = "mesmerize" ]; then
+  fi
+  if [ -f /var/www/html/wp-content/themes/empowerwp/style.css ]; then
+    echo "[wp] Ativando empowerwp (filho)"
+    if wp theme activate empowerwp --allow-root --path=/var/www/html; then
       THEME_OK=1
-      echo "[wp] Tema ativo: ${CURRENT_THEME}"
     fi
+  elif [ -f /var/www/html/wp-content/themes/mesmerize/style.css ]; then
+    if wp theme activate mesmerize --allow-root --path=/var/www/html; then
+      THEME_OK=1
+    fi
+  fi
+  wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+  CURRENT_THEME="$(wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+  CURRENT_TMPL="$(wp option get template --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+  echo "[wp] Tema apos switch: stylesheet=${CURRENT_THEME} template=${CURRENT_TMPL}"
+  if [ "${CURRENT_THEME}" = "empowerwp" ] || [ "${CURRENT_THEME}" = "mesmerize" ]; then
+    THEME_OK=1
   fi
   if [ "$THEME_OK" -ne 1 ]; then
-    echo "[wp] AVISO: nao foi possivel ativar empowerwp/mesmerize (stylesheet=${CURRENT_THEME:-?})"
+    echo "[wp] AVISO: nao foi possivel ativar empowerwp/mesmerize"
     ls -la /var/www/html/wp-content/themes || true
   fi
+fi
+# So remove defaults depois do switch bem-sucedido (evita filho orfao).
+if [ "${CURRENT_THEME}" = "empowerwp" ] || [ "${CURRENT_THEME}" = "mesmerize" ]; then
+  rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* \
+    /var/www/html/wp-content/themes/twenty* 2>/dev/null || true
 fi
 
 if [ -n "${WP_HOME:-}" ]; then

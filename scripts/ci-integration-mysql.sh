@@ -222,8 +222,6 @@ echo "[ci] Hero de categoria sem intro/meta no banner (regressao)..."
 echo "[ci] Ativando tema + Yoast para o smoke de hero..."
 echo "[ci] themes on disk:"
 docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/themes/ || true
-# WP 7 pode reintroduzir ipsum no install; remove e forca o par CCD.
-docker exec "${WP_NAME}" bash -lc 'rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* /var/www/html/wp-content/themes/twenty*' || true
 if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/themes/empowerwp/style.css; then
   echo "[ci] FAIL: empowerwp ausente na imagem"
   exit 1
@@ -232,20 +230,25 @@ if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/themes/mesmerize/
   echo "[ci] FAIL: mesmerize ausente na imagem"
   exit 1
 fi
-docker exec "${WP_NAME}" wp option update stylesheet empowerwp --allow-root --path=/var/www/html
-docker exec "${WP_NAME}" wp option update template mesmerize --allow-root --path=/var/www/html
-docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html || true
+# Pai primeiro, depois filho (evita fatal mesmerize_add_kirki_field sem pai carregado).
+docker exec "${WP_NAME}" wp theme activate mesmerize --allow-root --path=/var/www/html
 docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html
+docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+# Defaults so depois do switch (filho orfao = fatal em todo request).
+docker exec "${WP_NAME}" bash -lc 'rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* /var/www/html/wp-content/themes/twenty*' || true
 CI_STYLE="$(docker exec "${WP_NAME}" wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
 CI_TMPL="$(docker exec "${WP_NAME}" wp option get template --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
 echo "[ci] stylesheet=${CI_STYLE} template=${CI_TMPL}"
-if [ "${CI_STYLE}" != "empowerwp" ] && [ "${CI_STYLE}" != "mesmerize" ]; then
-  echo "[ci] FAIL: stylesheet CCD nao aplicado (stylesheet=${CI_STYLE})"
-  docker exec "${WP_NAME}" wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html || true
+if [ "${CI_STYLE}" != "empowerwp" ] || [ "${CI_TMPL}" != "mesmerize" ]; then
+  echo "[ci] FAIL: par CCD nao ativo (stylesheet=${CI_STYLE} template=${CI_TMPL})"
   docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/themes/ || true
   exit 1
 fi
+# Sanity: pai expoe Kirki helper usado pelo filho.
+docker exec "${WP_NAME}" wp eval 'echo function_exists("mesmerize_add_kirki_field") ? "kirki_ok" : "kirki_missing";' --allow-root --path=/var/www/html | tr -d '\r' | grep -qx 'kirki_ok'
 docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp option patch update wpseo_titles stripcategorybase true --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' --allow-root --path=/var/www/html >/dev/null 2>&1 || true

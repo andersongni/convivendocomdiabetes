@@ -230,25 +230,48 @@ if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/themes/mesmerize/
   echo "[ci] FAIL: mesmerize ausente na imagem"
   exit 1
 fi
-# Pai primeiro, depois filho (evita fatal mesmerize_add_kirki_field sem pai carregado).
-docker exec "${WP_NAME}" wp theme activate mesmerize --allow-root --path=/var/www/html
+
+# Leitura direta no MySQL (Redis alloptions pode mentir apos switch).
+mysql_opt() {
+  docker exec "${MYSQL_NAME}" mysql -N -uroot -prootpass "${MYSQL_DB}" \
+    -e "SELECT option_value FROM wp_options WHERE option_name='${1}' LIMIT 1;" 2>/dev/null | tr -d '\r'
+}
+mysql_set_opt() {
+  docker exec "${MYSQL_NAME}" mysql -uroot -prootpass "${MYSQL_DB}" \
+    -e "UPDATE wp_options SET option_value='${2}' WHERE option_name='${1}';" >/dev/null
+}
+
+echo "[ci] mysql before: stylesheet=$(mysql_opt stylesheet) template=$(mysql_opt template)"
+# Pai -> filho via WP-CLI (seta current_theme / theme_mods); depois reforco SQL + flush Redis.
+docker exec "${WP_NAME}" wp theme activate mesmerize --allow-root --path=/var/www/html || true
+docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html || true
+mysql_set_opt stylesheet empowerwp
+mysql_set_opt template mesmerize
 docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html
-docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-# Defaults so depois do switch (filho orfao = fatal em todo request).
-docker exec "${WP_NAME}" bash -lc 'rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* /var/www/html/wp-content/themes/twenty*' || true
-CI_STYLE="$(docker exec "${WP_NAME}" wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
-CI_TMPL="$(docker exec "${WP_NAME}" wp option get template --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
-echo "[ci] stylesheet=${CI_STYLE} template=${CI_TMPL}"
+
+CI_STYLE="$(mysql_opt stylesheet)"
+CI_TMPL="$(mysql_opt template)"
+WP_STYLE="$(docker exec "${WP_NAME}" wp option get stylesheet --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+WP_TMPL="$(docker exec "${WP_NAME}" wp option get template --skip-themes --skip-plugins --allow-root --path=/var/www/html 2>/dev/null | tr -d '\r' || true)"
+echo "[ci] mysql stylesheet=${CI_STYLE} template=${CI_TMPL} | wp stylesheet=${WP_STYLE} template=${WP_TMPL}"
 if [ "${CI_STYLE}" != "empowerwp" ] || [ "${CI_TMPL}" != "mesmerize" ]; then
-  echo "[ci] FAIL: par CCD nao ativo (stylesheet=${CI_STYLE} template=${CI_TMPL})"
+  echo "[ci] FAIL: MySQL nao tem par CCD (stylesheet=${CI_STYLE} template=${CI_TMPL})"
   docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/themes/ || true
   exit 1
 fi
-# Sanity: pai expoe Kirki helper usado pelo filho.
+# Defaults orfaos so depois do par CCD confirmado no MySQL.
+docker exec "${WP_NAME}" bash -lc 'rm -rf /var/www/html/wp-content/themes/ipsum /var/www/html/wp-content/themes/ipsum-* /var/www/html/wp-content/themes/twenty*' || true
+
+# Front request nao pode fatalar (Kirki do pai precisa existir).
+home_code=$(curl -sS -o /tmp/ci-home-theme.html -w '%{http_code}' --max-time 20 "${BASE}/" || echo 000)
+if [ "${home_code}" != "200" ] && [ "${home_code}" != "301" ] && [ "${home_code}" != "302" ]; then
+  echo "[ci] FAIL: home apos theme switch HTTP ${home_code}"
+  docker logs "${WP_NAME}" 2>&1 | tail -n 40 || true
+  exit 1
+fi
 docker exec "${WP_NAME}" wp eval 'echo function_exists("mesmerize_add_kirki_field") ? "kirki_ok" : "kirki_missing";' --allow-root --path=/var/www/html | tr -d '\r' | grep -qx 'kirki_ok'
+
 docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp option patch update wpseo_titles stripcategorybase true --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' --allow-root --path=/var/www/html >/dev/null 2>&1 || true

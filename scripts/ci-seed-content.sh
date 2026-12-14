@@ -16,11 +16,13 @@ echo "[ci-seed] ativando wordpress-seo..."
 if ! "${WP[@]}" plugin activate wordpress-seo; then
   echo "[ci-seed] FAIL: wordpress-seo nao ativou"
   "${WP[@]}" plugin list || true
-  ls -la /var/www/html/wp-content/plugins/wordpress-seo 2>/dev/null || docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/plugins/wordpress-seo || true
+  docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/plugins/wordpress-seo || true
   exit 1
 fi
+"${WP[@]}" cache flush >/dev/null 2>&1 || true
 if ! "${WP[@]}" plugin is-active wordpress-seo; then
   echo "[ci-seed] FAIL: wordpress-seo nao esta active"
+  "${WP[@]}" plugin list || true
   exit 1
 fi
 # Yoast fresco: sitemap + strip category base (defaults do option class nao bastam apos activate).

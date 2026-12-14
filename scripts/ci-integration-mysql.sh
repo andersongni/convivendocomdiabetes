@@ -272,9 +272,17 @@ if [ "${home_code}" != "200" ] && [ "${home_code}" != "301" ] && [ "${home_code}
 fi
 docker exec "${WP_NAME}" wp eval 'echo function_exists("mesmerize_add_kirki_field") ? "kirki_ok" : "kirki_missing";' --allow-root --path=/var/www/html | tr -d '\r' | grep -qx 'kirki_ok'
 
-docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp option patch update wpseo_titles stripcategorybase true --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-docker exec "${WP_NAME}" wp eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+if ! docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html; then
+  echo "[ci] FAIL: wordpress-seo nao ativou no smoke de hero"
+  docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html || true
+  docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/plugins/ || true
+  exit 1
+fi
+docker exec "${WP_NAME}" wp eval '
+if ( ! class_exists( "WPSEO_Options" ) ) { fwrite(STDERR, "no WPSEO_Options\n"); exit(1); }
+WPSEO_Options::set( "enable_xml_sitemap", true );
+WPSEO_Options::set( "stripcategorybase", true );
+' --allow-root --path=/var/www/html
 docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 

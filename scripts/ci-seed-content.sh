@@ -12,13 +12,25 @@ echo "[ci-seed] tema + plugins SEO..."
 "${WP[@]}" theme activate empowerwp >/dev/null 2>&1 \
   || "${WP[@]}" theme activate mesmerize >/dev/null 2>&1 \
   || true
-"${WP[@]}" plugin activate wordpress-seo >/dev/null 2>&1 || true
+echo "[ci-seed] ativando wordpress-seo..."
+if ! "${WP[@]}" plugin activate wordpress-seo; then
+  echo "[ci-seed] FAIL: wordpress-seo nao ativou"
+  "${WP[@]}" plugin list || true
+  ls -la /var/www/html/wp-content/plugins/wordpress-seo 2>/dev/null || docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/plugins/wordpress-seo || true
+  exit 1
+fi
+if ! "${WP[@]}" plugin is-active wordpress-seo; then
+  echo "[ci-seed] FAIL: wordpress-seo nao esta active"
+  exit 1
+fi
 # Yoast fresco: sitemap + strip category base (defaults do option class nao bastam apos activate).
 "${WP[@]}" eval '
-if ( class_exists( "WPSEO_Options" ) ) {
-  WPSEO_Options::set( "enable_xml_sitemap", true );
-  WPSEO_Options::set( "stripcategorybase", true );
+if ( ! class_exists( "WPSEO_Options" ) ) {
+  fwrite( STDERR, "WPSEO_Options ausente apos activate\n" );
+  exit( 1 );
 }
+WPSEO_Options::set( "enable_xml_sitemap", true );
+WPSEO_Options::set( "stripcategorybase", true );
 $wpseo = get_option( "wpseo", array() );
 if ( ! is_array( $wpseo ) ) { $wpseo = array(); }
 $wpseo["enable_xml_sitemap"] = true;
@@ -27,7 +39,9 @@ $titles = get_option( "wpseo_titles", array() );
 if ( ! is_array( $titles ) ) { $titles = array(); }
 $titles["stripcategorybase"] = true;
 update_option( "wpseo_titles", $titles, false );
-' >/dev/null 2>&1 || true
+echo "yoast_ok strip=" . var_export( WPSEO_Options::get( "stripcategorybase" ), true );
+echo " sitemap=" . var_export( WPSEO_Options::get( "enable_xml_sitemap" ), true );
+'
 "${WP[@]}" option patch update wpseo enable_xml_sitemap true >/dev/null 2>&1 || true
 "${WP[@]}" option patch update wpseo_titles stripcategorybase true >/dev/null 2>&1 || true
 

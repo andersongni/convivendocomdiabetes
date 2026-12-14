@@ -31,10 +31,12 @@ final class SearchFormTest extends TestCase {
 		$this->assertStringContainsString( 'aria-label="Buscar"', $html );
 		$this->assertStringContainsString( 'aria-expanded="false"', $html );
 		$this->assertStringContainsString( 'aria-controls="ccd-search-header-panel"', $html );
+		$this->assertStringContainsString( 'aria-hidden="true"', $html );
 		$this->assertStringContainsString( 'ccd-nav-search__icon', $html );
 		$this->assertStringContainsString( 'placeholder="Buscar…"', $html );
 		$this->assertStringNotContainsString( 'ccd-nav-search__toggle-label', $html );
 		$this->assertStringNotContainsString( 'ccd-nav-search__panel', $html );
+		$this->assertStringNotContainsString( ' hidden>', $html );
 		$this->assertMatchesRegularExpression( '/type="button"/', $html );
 	}
 

@@ -18,7 +18,7 @@ function ccd_search_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.3.0';
+	$ver = '1.4.0';
 	if ( get_option( 'ccd_search_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -93,9 +93,10 @@ function ccd_search_inline_control_html( $context = 'header' ) {
 
 	$html  = '<div class="ccd-nav-search__shell">';
 	$html .= '<form class="ccd-nav-search__form ccd-search-form ccd-search-form--' . esc_attr( $context ) . '" role="search" method="get" action="' . $action . '">';
-	$html .= '<div id="' . esc_attr( $panel_id ) . '" class="ccd-nav-search__expand" hidden>';
+	/* Sem [hidden]/display:none: campo fica no fluxo com largura 0 e anima ao abrir. */
+	$html .= '<div id="' . esc_attr( $panel_id ) . '" class="ccd-nav-search__expand" aria-hidden="true">';
 	$html .= '<label class="screen-reader-text" for="' . esc_attr( $input_id ) . '">Buscar no site</label>';
-	$html .= '<input type="search" id="' . esc_attr( $input_id ) . '" class="ccd-nav-search__input ccd-search-form__input" name="s" value="' . esc_attr( $value ) . '" placeholder="Buscar…" autocomplete="off" enterkeyhint="search" />';
+	$html .= '<input type="search" id="' . esc_attr( $input_id ) . '" class="ccd-nav-search__input ccd-search-form__input" name="s" value="' . esc_attr( $value ) . '" placeholder="Buscar…" autocomplete="off" enterkeyhint="search" tabindex="-1" />';
 	$html .= '</div>';
 	$html .= '<button type="button" class="ccd-nav-search__toggle" aria-label="Buscar" aria-expanded="false" aria-controls="' . esc_attr( $panel_id ) . '">';
 	$html .= ccd_search_icon_svg();
@@ -615,24 +616,27 @@ function ccd_search_assets() {
 	}
 
 	$css = <<<'CSS'
-/* Lupa no menu: mesma geometria dos itens; expansão absolute para a esquerda. */
+/* Lupa no fluxo do menu: empurra itens à esquerda; sem overlay/absolute. */
 .ccd-nav-search,
 #main_menu > li.ccd-nav-search,
 ul.main-menu > li.ccd-nav-search {
 	display: flex;
 	align-items: center;
-	position: relative;
+	position: static;
 	list-style: none;
-	margin-left: auto !important;
+	flex: 0 0 auto;
 	padding: 0 !important;
+	margin: 0 !important;
 }
 .ccd-nav-search__shell,
 .ccd-nav-search__form {
 	display: flex;
 	align-items: center;
-	position: relative;
+	flex-direction: row;
+	position: static;
 	height: 2.75rem;
 	margin: 0;
+	gap: 0.35rem;
 }
 .ccd-nav-search__toggle {
 	display: inline-flex;
@@ -646,7 +650,7 @@ ul.main-menu > li.ccd-nav-search {
 	padding: 0 0.85rem;
 	margin: 0;
 	border: 0;
-	border-bottom: 3px solid #03a9f4;
+	border-bottom: 3px solid transparent;
 	border-radius: 0;
 	background: transparent;
 	color: #243944;
@@ -657,12 +661,13 @@ ul.main-menu > li.ccd-nav-search {
 	cursor: pointer;
 	appearance: none;
 	-webkit-appearance: none;
+	flex: 0 0 auto;
 }
 .ccd-nav-search__toggle:hover,
 .ccd-nav-search__toggle:focus-visible,
-.ccd-nav-search.is-open .ccd-nav-search__toggle,
-.ccd-nav-search__shell:focus-within .ccd-nav-search__toggle {
+.ccd-nav-search.is-open .ccd-nav-search__toggle {
 	color: #03a9f4;
+	border-bottom-color: #03a9f4;
 }
 .ccd-nav-search__toggle:focus-visible {
 	outline: 3px solid #0288d1;
@@ -672,40 +677,43 @@ ul.main-menu > li.ccd-nav-search {
 	display: block;
 	flex: 0 0 auto;
 }
+/* Campo no fluxo: largura 0 fechado → 220–280px aberto (até 180px em viewports apertados). */
 .ccd-nav-search__expand {
-	position: absolute;
-	right: 100%;
-	top: 50%;
-	transform: translateY(-50%);
-	z-index: 60;
+	position: static;
 	display: flex;
 	align-items: center;
 	box-sizing: border-box;
+	flex: 0 1 auto;
 	width: 0;
-	max-width: min(18rem, calc(100vw - 6rem));
+	min-width: 0;
+	max-width: 0;
 	height: 2.5rem;
 	margin: 0;
 	padding: 0;
 	overflow: hidden;
 	opacity: 0;
 	pointer-events: none;
-	visibility: hidden;
 	background: #ffffff;
-	border: 1.5px solid rgba(3, 169, 244, 0.45);
-	border-radius: 999px;
-	box-shadow: 0 8px 20px rgba(15, 36, 51, 0.12);
-	transition: width 0.22s ease, opacity 0.18s ease, padding 0.22s ease, visibility 0s linear 0.22s;
+	border: 1px solid transparent;
+	border-radius: 0.35rem;
+	box-shadow: none;
+	transition: width 0.2s ease, max-width 0.2s ease, opacity 0.16s ease, padding 0.2s ease, border-color 0.16s ease;
 }
 .ccd-nav-search.is-open .ccd-nav-search__expand {
-	width: min(16rem, calc(100vw - 7rem));
-	padding: 0 0.35rem 0 0.85rem;
+	width: clamp(11.25rem, 16vw, 17.5rem); /* 180–280px; alvo desktop ~240px */
+	max-width: 17.5rem;
+	min-width: 11.25rem;
+	padding: 0 0.55rem;
 	opacity: 1;
 	pointer-events: auto;
-	visibility: visible;
-	transition: width 0.22s ease, opacity 0.18s ease, padding 0.22s ease, visibility 0s;
+	border-color: rgba(36, 57, 68, 0.28);
+	background: #ffffff;
 }
-.ccd-nav-search__expand[hidden] {
-	display: none !important;
+@media (min-width: 1024px) {
+	.ccd-nav-search.is-open .ccd-nav-search__expand {
+		width: clamp(13.75rem, 15vw, 17.5rem); /* 220–280px */
+		min-width: 13.75rem;
+	}
 }
 .ccd-nav-search__input.ccd-search-form__input,
 .ccd-nav-search__expand .ccd-nav-search__input {
@@ -715,20 +723,23 @@ ul.main-menu > li.ccd-nav-search {
 	min-height: 2rem;
 	height: 2rem;
 	margin: 0;
-	padding: 0.25rem 0.35rem;
+	padding: 0.2rem 0.15rem;
 	border: 0 !important;
 	border-radius: 0;
 	background: transparent;
 	box-shadow: none;
 	color: #243944;
-	font-size: 0.95rem;
+	font-size: 0.9375rem;
 	font-weight: 600;
+	line-height: 1.2;
 }
 .ccd-nav-search__input:focus-visible {
 	outline: none;
 }
-.ccd-nav-search__shell:focus-within .ccd-nav-search__expand {
-	outline: none;
+.ccd-nav-search.is-open .ccd-nav-search__expand:focus-within {
+	border-color: #03a9f4;
+	outline: 2px solid #0288d1;
+	outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {
 	.ccd-nav-search__expand {
@@ -794,19 +805,42 @@ ul.main-menu > li.ccd-nav-search {
 .ccd-nav-search--offcanvas .ccd-nav-search__shell,
 .ccd-nav-search--offcanvas .ccd-nav-search__form {
 	width: 100%;
+	flex-wrap: wrap;
 	justify-content: flex-end;
+	height: auto;
+	min-height: 2.75rem;
 }
 .ccd-nav-search--offcanvas .ccd-nav-search__toggle {
 	color: #ffffff;
+	border-bottom-color: transparent;
+	order: 2;
+}
+.ccd-nav-search--offcanvas .ccd-nav-search__toggle:hover,
+.ccd-nav-search--offcanvas .ccd-nav-search__toggle:focus-visible,
+.ccd-nav-search--offcanvas.is-open .ccd-nav-search__toggle {
+	color: #03a9f4;
 	border-bottom-color: #03a9f4;
 }
 .ccd-nav-search--offcanvas .ccd-nav-search__expand {
-	right: auto;
-	left: 0;
-	max-width: calc(100% - 3rem);
+	order: 1;
+	width: 0;
+	max-width: 0;
+	min-width: 0;
+}
+.ccd-nav-search--offcanvas.is-open .ccd-nav-search__form {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.65rem;
 }
 .ccd-nav-search--offcanvas.is-open .ccd-nav-search__expand {
-	width: calc(100% - 3.25rem);
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	order: 1;
+}
+.ccd-nav-search--offcanvas.is-open .ccd-nav-search__toggle {
+	align-self: flex-end;
+	order: 2;
 }
 .ccd-nav-search--offcanvas .ccd-nav-search__input {
 	color: #243944;
@@ -897,6 +931,7 @@ body.search-no-results #page-content .post-content-single {
 	display: none;
 	align-items: center;
 	margin-left: 0.25rem;
+	max-width: 100%;
 }
 @media (max-width: 767px) {
 	#main_menu > .ccd-nav-search--desktop {
@@ -904,32 +939,52 @@ body.search-no-results #page-content .post-content-single {
 	}
 	.ccd-nav-search--mobile {
 		display: flex !important;
+		flex: 1 1 auto;
+		min-width: 0;
+		justify-content: flex-end;
 	}
 	.main_menu_col {
 		display: flex !important;
 		align-items: center;
 		justify-content: flex-end;
 		gap: 0.15rem;
+		min-width: 0;
 	}
-	/* Expansão em largura útil do header, sem overflow. */
+	.ccd-nav-search--mobile .ccd-nav-search__shell,
+	.ccd-nav-search--mobile .ccd-nav-search__form {
+		width: auto;
+		max-width: 100%;
+		min-width: 0;
+		justify-content: flex-end;
+	}
+	/* Aberto: ocupa a largura útil do col e empurra o hamburger no fluxo (sem overlay). */
+	.ccd-nav-search--mobile.is-open {
+		flex: 1 1 100%;
+		width: 100%;
+		max-width: 100%;
+		align-self: stretch;
+	}
+	.ccd-nav-search--mobile.is-open .ccd-nav-search__shell,
+	.ccd-nav-search--mobile.is-open .ccd-nav-search__form {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		width: 100%;
+		max-width: 100%;
+		height: auto;
+		min-height: 2.75rem;
+		gap: 0.5rem;
+	}
 	.ccd-nav-search--mobile.is-open .ccd-nav-search__expand {
-		position: fixed;
-		left: 0.75rem;
-		right: 0.75rem;
-		top: 0.65rem;
-		transform: none;
-		width: auto !important;
-		max-width: none;
-		z-index: 10060;
+		width: 100% !important;
+		max-width: 100% !important;
+		min-width: 0 !important;
+		flex: 1 1 auto;
+		order: 1;
 	}
-	/* Evita cobrir o botão de fechar do offcanvas. */
-	.ccd-nav-search--offcanvas.is-open .ccd-nav-search__expand {
-		position: absolute;
-		left: 0;
-		right: 3rem;
-		top: 50%;
-		transform: translateY(-50%);
-		width: auto !important;
+	.ccd-nav-search--mobile.is-open .ccd-nav-search__toggle {
+		align-self: flex-end;
+		order: 2;
 	}
 }
 @media (min-width: 768px) {
@@ -941,7 +996,7 @@ body.search-no-results #page-content .post-content-single {
 }
 CSS;
 
-	wp_register_style( 'ccd-search', false, array(), '1.3.0' );
+	wp_register_style( 'ccd-search', false, array(), '1.4.0' );
 	wp_enqueue_style( 'ccd-search' );
 	wp_add_inline_style( 'ccd-search', $css );
 
@@ -958,10 +1013,9 @@ CSS;
 		btn.setAttribute('type', 'button');
 		if (root) root.classList.remove('is-open');
 		if (panel) {
-			window.setTimeout(function () {
-				if (btn.getAttribute('aria-expanded') === 'true') return;
-				panel.hidden = true;
-			}, 220);
+			panel.setAttribute('aria-hidden', 'true');
+			var input = panel.querySelector('input[type="search"]');
+			if (input) input.setAttribute('tabindex', '-1');
 		}
 	}
 	function openSearch(btn) {
@@ -971,7 +1025,9 @@ CSS;
 		btn.setAttribute('aria-expanded', 'true');
 		btn.setAttribute('type', 'submit');
 		if (panel) {
-			panel.hidden = false;
+			panel.setAttribute('aria-hidden', 'false');
+			var inputPrep = panel.querySelector('input[type="search"]');
+			if (inputPrep) inputPrep.removeAttribute('tabindex');
 			void panel.offsetWidth;
 		}
 		if (root) root.classList.add('is-open');
@@ -1023,7 +1079,7 @@ CSS;
 	);
 })();
 JS;
-	wp_register_script( 'ccd-search', false, array(), '1.3.0', true );
+	wp_register_script( 'ccd-search', false, array(), '1.4.0', true );
 	wp_enqueue_script( 'ccd-search' );
 	wp_add_inline_script( 'ccd-search', $js );
 }

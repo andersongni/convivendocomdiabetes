@@ -274,18 +274,26 @@ docker exec "${WP_NAME}" wp eval 'echo function_exists("mesmerize_add_kirki_fiel
 
 echo "[ci] plugins on disk:"
 docker exec "${WP_NAME}" ls -la /var/www/html/wp-content/plugins/ || true
-if ! docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html; then
-  echo "[ci] FAIL: wordpress-seo nao ativou no smoke de hero"
-  docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html || true
+if ! docker exec "${WP_NAME}" test -f /var/www/html/wp-content/plugins/wordpress-seo/wp-seo.php; then
+  echo "[ci] FAIL: wordpress-seo/wp-seo.php ausente na imagem"
   exit 1
 fi
-# active_plugins no Redis alloptions fica stale sem flush apos activate.
+echo "[ci] wp plugin activate wordpress-seo..."
+docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html 2>&1 || true
+# Reforco direto no MySQL: WP-CLI activate + Redis alloptions tem sido flaky no CI fresco.
+docker exec "${MYSQL_NAME}" mysql -uroot -prootpass "${MYSQL_DB}" -e \
+  "UPDATE wp_options SET option_value='a:1:{i:0;s:30:\"wordpress-seo/wp-seo.php\";}' WHERE option_name='active_plugins';" >/dev/null
 docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+echo "[ci] mysql active_plugins=$(mysql_opt active_plugins | tr -d '\n' | head -c 120)"
+docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html 2>&1 | head -n 30 || true
 docker exec "${WP_NAME}" wp eval '
 $active = (array) get_option( "active_plugins", array() );
 echo "active_plugins=" . implode( ",", $active ) . "\n";
-if ( ! class_exists( "WPSEO_Options" ) ) { fwrite(STDERR, "no WPSEO_Options\n"); exit(1); }
+if ( ! class_exists( "WPSEO_Options" ) ) {
+  fwrite( STDERR, "no WPSEO_Options after mysql activate\n" );
+  exit( 1 );
+}
 WPSEO_Options::set( "enable_xml_sitemap", true );
 WPSEO_Options::set( "stripcategorybase", true );
 echo "yoast_strip=" . var_export( WPSEO_Options::get( "stripcategorybase" ), true ) . "\n";

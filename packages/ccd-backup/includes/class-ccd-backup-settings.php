@@ -3,9 +3,11 @@
  * Plugin settings and schedule intervals.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Settings {
 
@@ -128,9 +130,11 @@ final class CCD_Backup_Settings {
 		if ( $home === '' && function_exists( 'home_url' ) ) {
 			$home = home_url( '/' );
 		}
+		// @codeCoverageIgnoreStart
 		$host = function_exists( 'wp_parse_url' )
 			? wp_parse_url( (string) $home, PHP_URL_HOST )
 			: parse_url( (string) $home, PHP_URL_HOST );
+		// @codeCoverageIgnoreEnd
 		if ( ! is_string( $host ) || $host === '' ) {
 			return false;
 		}

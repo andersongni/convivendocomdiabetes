@@ -15,6 +15,7 @@
  * @package CCD_Backup
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -30,6 +31,7 @@ if ( ! is_readable( $ccd_backup_bootstrap ) ) {
 }
 
 require_once $ccd_backup_bootstrap;
+// @codeCoverageIgnoreEnd
 
 register_activation_hook(
 	__FILE__,

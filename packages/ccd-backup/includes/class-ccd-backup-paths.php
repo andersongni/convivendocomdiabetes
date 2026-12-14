@@ -3,9 +3,11 @@
  * Paths, exclusions, and backup file discovery.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Paths {
 
@@ -13,6 +15,9 @@ final class CCD_Backup_Paths {
 	 * @return string Absolute path to wp-content/ccd-backups/
 	 */
 	public static function backup_dir() {
+		if ( isset( $GLOBALS['ccd_test']['backup_dir'] ) && is_string( $GLOBALS['ccd_test']['backup_dir'] ) && $GLOBALS['ccd_test']['backup_dir'] !== '' ) {
+			return $GLOBALS['ccd_test']['backup_dir'];
+		}
 		return WP_CONTENT_DIR . '/ccd-backups';
 	}
 
@@ -128,6 +133,9 @@ final class CCD_Backup_Paths {
 	public static function collect_content_paths( array $includes ) {
 		$paths  = array();
 		$root   = wp_normalize_path( WP_CONTENT_DIR );
+		if ( isset( $GLOBALS['ccd_test']['content_dir'] ) && is_string( $GLOBALS['ccd_test']['content_dir'] ) && $GLOBALS['ccd_test']['content_dir'] !== '' ) {
+			$root = wp_normalize_path( $GLOBALS['ccd_test']['content_dir'] );
+		}
 		$flags  = array(
 			'uploads'    => ! empty( $includes['uploads'] ),
 			'plugins'    => ! empty( $includes['plugins'] ),
@@ -196,6 +204,9 @@ final class CCD_Backup_Paths {
 		self::ensure_backup_dir();
 		$dir   = self::backup_dir();
 		$files = glob( $dir . '/*.' . CCD_BACKUP_FORMAT );
+		if ( array_key_exists( 'glob_backups', $GLOBALS['ccd_test'] ?? array() ) ) {
+			$files = $GLOBALS['ccd_test']['glob_backups'];
+		}
 		if ( ! is_array( $files ) ) {
 			return array();
 		}

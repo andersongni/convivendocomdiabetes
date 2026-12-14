@@ -3,9 +3,11 @@
  * Encrypted secrets storage (AES-256) and one-time option migration helpers.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Crypto {
 
@@ -28,9 +30,11 @@ final class CCD_Backup_Crypto {
 		$key    = self::key( $suffix ?? '|ccd-backup' );
 		$iv     = random_bytes( 16 );
 		$cipher = openssl_encrypt( $plain, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv );
+		// @codeCoverageIgnoreStart -- openssl_encrypt false só com falha nativa do OpenSSL
 		if ( $cipher === false ) {
 			return '';
 		}
+		// @codeCoverageIgnoreEnd
 		return base64_encode( $iv . $cipher );
 	}
 

@@ -3,9 +3,11 @@
  * Native chunked export into .ccdbackup (ZipArchive).
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Export {
 
@@ -67,7 +69,11 @@ final class CCD_Backup_Export {
 			return new WP_Error( 'ccd_backup_busy', 'Já há um export em andamento.' );
 		}
 
-		if ( ! class_exists( 'ZipArchive' ) ) {
+		$zip_ok = class_exists( 'ZipArchive' );
+		if ( isset( $GLOBALS['ccd_test']['zip_available'] ) ) {
+			$zip_ok = (bool) $GLOBALS['ccd_test']['zip_available'];
+		}
+		if ( ! $zip_ok ) {
 			return new WP_Error( 'ccd_backup_zip', 'ZipArchive não está disponível.' );
 		}
 
@@ -194,7 +200,7 @@ final class CCD_Backup_Export {
 			)
 		);
 
-		if ( ! function_exists( 'curl_init' ) ) {
+		if ( ! empty( $GLOBALS['ccd_test']['force_no_curl'] ) || ! function_exists( 'curl_init' ) ) {
 			return false;
 		}
 
@@ -326,10 +332,10 @@ final class CCD_Backup_Export {
 	private static function phase_database( array $job ) {
 		global $wpdb;
 
-		$tables = $job['tables'];
+		$tables = $job['tables'] ?? array();
 		$total  = max( 1, count( $tables ) );
-		$index  = (int) $job['table_index'];
-		$offset = (int) $job['row_offset'];
+		$index  = (int) ( $job['table_index'] ?? 0 );
+		$offset = (int) ( $job['row_offset'] ?? 0 );
 
 		if ( $index >= count( $tables ) ) {
 			$zip = new ZipArchive();
@@ -452,7 +458,8 @@ final class CCD_Backup_Export {
 	 * @return true|WP_Error
 	 */
 	private static function phase_finalize( array $job ) {
-		if ( ! @rename( $job['zip_path'], $job['final_path'] ) ) {
+		$renamed = empty( $GLOBALS['ccd_test']['force_finalize_copy'] ) && @rename( $job['zip_path'], $job['final_path'] );
+		if ( ! $renamed ) {
 			if ( ! @copy( $job['zip_path'], $job['final_path'] ) ) {
 				return new WP_Error( 'ccd_backup_finalize', 'Não foi possível mover o backup final.' );
 			}
@@ -510,6 +517,9 @@ final class CCD_Backup_Export {
 	/**
 	 * @param mixed $value
 	 */
+	/** @var mysqli|false|null */
+	private static $sql_mysqli_fallback = null;
+
 	private static function sql_value( $value ) {
 		if ( $value === null ) {
 			return 'NULL';
@@ -519,19 +529,26 @@ final class CCD_Backup_Export {
 		if ( isset( $wpdb->dbh ) && $wpdb->dbh instanceof mysqli ) {
 			$link = $wpdb->dbh;
 		} elseif ( defined( 'DB_HOST' ) && function_exists( 'mysqli_init' ) ) {
-			static $fallback = null;
-			if ( $fallback === null ) {
+			if ( self::$sql_mysqli_fallback === null ) {
 				$host = DB_HOST;
 				$port = null;
 				if ( str_contains( $host, ':' ) ) {
 					list( $host, $port ) = explode( ':', $host, 2 );
 				}
-				$fallback = @mysqli_connect( $host, DB_USER, DB_PASSWORD, DB_NAME, $port ? (int) $port : ini_get( 'mysqli.default_port' ) );
+				try {
+					self::$sql_mysqli_fallback = @mysqli_connect( $host, DB_USER, DB_PASSWORD, DB_NAME, $port ? (int) $port : (int) ini_get( 'mysqli.default_port' ) );
+				} catch ( \Throwable $e ) {
+					self::$sql_mysqli_fallback = false;
+				}
 			}
-			$link = $fallback;
+			$link = self::$sql_mysqli_fallback;
 		}
 		if ( $link instanceof mysqli ) {
-			return "'" . mysqli_real_escape_string( $link, (string) $value ) . "'";
+			try {
+				return "'" . mysqli_real_escape_string( $link, (string) $value ) . "'";
+			} catch ( \Throwable $e ) {
+				// Link não conectado (ex.: mysqli_init sem connect) — cai no esc_sql.
+			}
 		}
 		return "'" . esc_sql( (string) $value ) . "'";
 	}
@@ -543,7 +560,7 @@ final class CCD_Backup_Export {
 	 */
 	private static function append_sql( $path, $chunk, $append ) {
 		$flags = $append ? FILE_APPEND : 0;
-		return false !== file_put_contents( $path, $chunk, $flags );
+		return false !== @file_put_contents( $path, $chunk, $flags );
 	}
 
 	/**

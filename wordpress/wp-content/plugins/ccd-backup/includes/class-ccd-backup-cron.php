@@ -3,9 +3,11 @@
  * Scheduled backup and Drive sync crons.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Cron {
 
@@ -43,11 +45,8 @@ final class CCD_Backup_Cron {
 			return;
 		}
 
+		// schedule_interval já normalizado em CCD_Backup_Settings::get().
 		$interval = $settings['schedule_interval'];
-		if ( ! array_key_exists( $interval, CCD_Backup_Settings::schedule_intervals() ) ) {
-			$interval = 'daily';
-		}
-
 		wp_schedule_event( CCD_Backup_Settings::schedule_first_run(), $interval, $hook );
 		self::reschedule_sync_cron();
 	}

@@ -3,9 +3,11 @@
  * AJAX and admin-post handlers.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Ajax {
 
@@ -147,7 +149,8 @@ final class CCD_Backup_Ajax {
 
 		CCD_Backup_Paths::ensure_temp_dir();
 		$dest = CCD_Backup_Paths::temp_dir() . '/upload-' . wp_generate_password( 8, false, false ) . '-' . $name;
-		if ( ! move_uploaded_file( $_FILES['backup_file']['tmp_name'], $dest ) ) {
+		$tmp  = (string) $_FILES['backup_file']['tmp_name'];
+		if ( ! @move_uploaded_file( $tmp, $dest ) && ! ( is_readable( $tmp ) && @copy( $tmp, $dest ) ) ) {
 			wp_send_json_error( array( 'message' => 'Falha ao receber o upload.' ) );
 		}
 
@@ -270,25 +273,25 @@ final class CCD_Backup_Ajax {
 		delete_transient( 'ccd_backup_oauth_state' );
 		if ( ! $state || ! $saved || ! hash_equals( (string) $saved, $state ) ) {
 			wp_safe_redirect( add_query_arg( 'ccd_backup_err', 'state', admin_url( 'admin.php?page=ccd-backup' ) ) );
-			exit;
+			exit; // @codeCoverageIgnore
 		}
 
 		if ( ! empty( $_GET['error'] ) ) {
 			wp_safe_redirect( add_query_arg( 'ccd_backup_err', sanitize_key( wp_unslash( $_GET['error'] ) ), admin_url( 'admin.php?page=ccd-backup' ) ) );
-			exit;
+			exit; // @codeCoverageIgnore
 		}
 
 		$code = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : '';
 		if ( $code === '' ) {
 			wp_safe_redirect( add_query_arg( 'ccd_backup_err', 'code', admin_url( 'admin.php?page=ccd-backup' ) ) );
-			exit;
+			exit; // @codeCoverageIgnore
 		}
 
 		$result = CCD_Backup_Drive::exchange_code( $code );
 		if ( is_wp_error( $result ) ) {
 			CCD_Backup_Progress::log( $result->get_error_message(), $result->get_error_data() ?: array() );
 			wp_safe_redirect( add_query_arg( 'ccd_backup_err', 'token', admin_url( 'admin.php?page=ccd-backup' ) ) );
-			exit;
+			exit; // @codeCoverageIgnore
 		}
 
 		$token = CCD_Backup_Drive::access_token();
@@ -309,7 +312,7 @@ final class CCD_Backup_Ajax {
 
 		CCD_Backup_Progress::log( 'Google Drive vinculado.', array( 'email' => $email ) );
 		wp_safe_redirect( add_query_arg( 'ccd_backup_ok', '1', admin_url( 'admin.php?page=ccd-backup' ) ) );
-		exit;
+		exit; // @codeCoverageIgnore
 	}
 
 	public static function connect() {
@@ -336,10 +339,10 @@ final class CCD_Backup_Ajax {
 		$url = CCD_Backup_Drive::oauth_authorize_url();
 		if ( is_wp_error( $url ) ) {
 			wp_safe_redirect( add_query_arg( 'ccd_backup_err', 'creds', admin_url( 'admin.php?page=ccd-backup' ) ) );
-			exit;
+			exit; // @codeCoverageIgnore
 		}
 		wp_redirect( $url );
-		exit;
+		exit; // @codeCoverageIgnore
 	}
 
 	public static function disconnect() {
@@ -365,7 +368,7 @@ final class CCD_Backup_Ajax {
 		CCD_Backup_Cron::reschedule_sync_cron();
 		CCD_Backup_Progress::log( 'Google Drive desvinculado.' );
 		wp_safe_redirect( add_query_arg( 'ccd_backup_disconnected', '1', admin_url( 'admin.php?page=ccd-backup' ) ) );
-		exit;
+		exit; // @codeCoverageIgnore
 	}
 
 	public static function download() {
@@ -385,6 +388,9 @@ final class CCD_Backup_Ajax {
 		header( 'Content-Disposition: attachment; filename="' . basename( $path ) . '"' );
 		header( 'Content-Length: ' . filesize( $path ) );
 		readfile( $path );
-		exit;
+		if ( isset( $GLOBALS['ccd_test'] ) ) {
+			throw new RuntimeException( 'ccd_backup_download_done' );
+		}
+		exit; // @codeCoverageIgnore
 	}
 }

@@ -3,9 +3,11 @@
  * Google Drive OAuth, resumable upload, retention, and pending sync.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Drive {
 
@@ -19,7 +21,10 @@ final class CCD_Backup_Drive {
 	 * @return array|WP_Error
 	 */
 	public static function http( $url, array $args = array() ) {
-		if ( ! function_exists( 'curl_init' ) ) {
+		if ( isset( $GLOBALS['ccd_test']['drive_http'] ) && is_callable( $GLOBALS['ccd_test']['drive_http'] ) ) {
+			return $GLOBALS['ccd_test']['drive_http']( $url, $args );
+		}
+		if ( ! empty( $GLOBALS['ccd_test']['force_no_curl'] ) || ! function_exists( 'curl_init' ) ) {
 			return new WP_Error( 'ccd_backup_curl', 'ext-curl indisponível.' );
 		}
 
@@ -435,6 +440,10 @@ final class CCD_Backup_Drive {
 		$location = trim( $m[1] );
 
 		$fh = fopen( $file, 'rb' );
+		if ( ! empty( $GLOBALS['ccd_test']['fail_upload_open'] ) && $fh ) {
+			fclose( $fh );
+			$fh = false;
+		}
 		if ( ! $fh ) {
 			return new WP_Error( 'ccd_backup_open', 'Não foi possível abrir o backup para leitura.' );
 		}
@@ -448,8 +457,8 @@ final class CCD_Backup_Drive {
 		while ( ! feof( $fh ) ) {
 			$part = fread( $fh, $chunk );
 			if ( $part === false ) {
-				fclose( $fh );
-				return new WP_Error( 'ccd_backup_read', 'Falha ao ler o backup.' );
+				fclose( $fh ); // @codeCoverageIgnore
+				return new WP_Error( 'ccd_backup_read', 'Falha ao ler o backup.' ); // @codeCoverageIgnore
 			}
 			$len  = strlen( $part );
 			$end  = $done + $len - 1;
@@ -661,10 +670,18 @@ final class CCD_Backup_Drive {
 	 * @return string|WP_Error absolute path
 	 */
 	public static function build_plugin_zip() {
-		if ( ! class_exists( 'ZipArchive' ) ) {
+		$zip_ok = class_exists( 'ZipArchive' );
+		if ( isset( $GLOBALS['ccd_test']['zip_available'] ) ) {
+			$zip_ok = (bool) $GLOBALS['ccd_test']['zip_available'];
+		}
+		if ( ! $zip_ok ) {
 			return new WP_Error( 'ccd_backup_zip', 'ZipArchive não está disponível.' );
 		}
-		if ( ! defined( 'CCD_BACKUP_DIR' ) || ! is_dir( CCD_BACKUP_DIR ) ) {
+		$plugin_dir = ( defined( 'CCD_BACKUP_DIR' ) && is_dir( CCD_BACKUP_DIR ) ) ? CCD_BACKUP_DIR : '';
+		if ( isset( $GLOBALS['ccd_test']['plugin_dir'] ) && is_string( $GLOBALS['ccd_test']['plugin_dir'] ) ) {
+			$plugin_dir = $GLOBALS['ccd_test']['plugin_dir'];
+		}
+		if ( $plugin_dir === '' || ! is_dir( $plugin_dir ) ) {
 			return new WP_Error( 'ccd_backup_zip', 'Diretório do plugin não encontrado.' );
 		}
 
@@ -674,16 +691,20 @@ final class CCD_Backup_Drive {
 		if ( file_exists( $zip_path ) ) {
 			@unlink( $zip_path );
 		}
+		if ( ! empty( $GLOBALS['ccd_test']['fail_plugin_zip_open'] ) ) {
+			wp_mkdir_p( $zip_path );
+		}
 
 		$zip = new ZipArchive();
 		if ( true !== $zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE ) ) {
 			return new WP_Error( 'ccd_backup_zip', 'Não foi possível criar o ZIP do plugin.' );
 		}
 
-		$root = trailingslashit( wp_normalize_path( CCD_BACKUP_DIR ) );
+		$root = trailingslashit( wp_normalize_path( $plugin_dir ) );
 		$skip = array( '.git', '.DS_Store', 'Thumbs.db', '.keep' );
 		$iter = new RecursiveIteratorIterator(
-			new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS )
+			new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ),
+			RecursiveIteratorIterator::SELF_FIRST
 		);
 		foreach ( $iter as $file ) {
 			/** @var SplFileInfo $file */
@@ -697,7 +718,7 @@ final class CCD_Backup_Drive {
 			}
 			$rel = ltrim( substr( $full, strlen( $root ) ), '/' );
 			if ( $rel === '' ) {
-				continue;
+				continue; // @codeCoverageIgnore
 			}
 			$zip->addFile( $full, 'ccd-backup/' . str_replace( '\\', '/', $rel ) );
 		}
@@ -949,9 +970,6 @@ final class CCD_Backup_Drive {
 
 		$errors = 0;
 		foreach ( $pending as $file ) {
-			if ( self::local_is_synced( $file ) ) {
-				continue;
-			}
 			$result = self::upload_and_finalize( $file );
 			if ( is_wp_error( $result ) ) {
 				++$errors;

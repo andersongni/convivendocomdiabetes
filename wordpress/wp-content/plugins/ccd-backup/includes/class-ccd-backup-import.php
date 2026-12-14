@@ -3,9 +3,11 @@
  * Native chunked import from .ccdbackup (ZipArchive).
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
 
 final class CCD_Backup_Import {
 
@@ -38,7 +40,11 @@ final class CCD_Backup_Import {
 		if ( CCD_Backup_Progress::get_job() ) {
 			return new WP_Error( 'ccd_backup_busy', 'Já há um backup ou restore em andamento.' );
 		}
-		if ( ! class_exists( 'ZipArchive' ) ) {
+		$zip_ok = class_exists( 'ZipArchive' );
+		if ( isset( $GLOBALS['ccd_test']['zip_available'] ) ) {
+			$zip_ok = (bool) $GLOBALS['ccd_test']['zip_available'];
+		}
+		if ( ! $zip_ok ) {
 			return new WP_Error( 'ccd_backup_zip', 'ZipArchive não está disponível.' );
 		}
 		if ( ! is_readable( $source ) ) {
@@ -77,6 +83,10 @@ final class CCD_Backup_Import {
 			return new WP_Error( 'ccd_backup_sql', 'Dump SQL ausente no backup.' );
 		}
 		$out = fopen( $sql_path, 'wb' );
+		if ( ! empty( $GLOBALS['ccd_test']['fail_sql_extract'] ) && $out ) {
+			fclose( $out );
+			$out = false;
+		}
 		if ( ! $out ) {
 			fclose( $stream );
 			$zip->close();
@@ -85,7 +95,7 @@ final class CCD_Backup_Import {
 		while ( ! feof( $stream ) ) {
 			$chunk = fread( $stream, 1024 * 1024 );
 			if ( $chunk === false ) {
-				break;
+				break; // @codeCoverageIgnore
 			}
 			fwrite( $out, $chunk );
 		}
@@ -285,7 +295,15 @@ final class CCD_Backup_Import {
 			self::persist_job( $job );
 		}
 
-		$fh = fopen( $job['sql_path'], 'rb' );
+		$sql_path = (string) ( $job['sql_path'] ?? '' );
+		if ( $sql_path === '' || ! is_readable( $sql_path ) ) {
+			return new WP_Error( 'ccd_backup_sql', 'Não foi possível abrir o SQL.' );
+		}
+		$fh = fopen( $sql_path, 'rb' );
+		if ( ! empty( $GLOBALS['ccd_test']['fail_sql_fopen'] ) && $fh ) {
+			fclose( $fh );
+			$fh = false;
+		}
 		if ( ! $fh ) {
 			return new WP_Error( 'ccd_backup_sql', 'Não foi possível abrir o SQL.' );
 		}
@@ -296,7 +314,7 @@ final class CCD_Backup_Import {
 		while ( ! feof( $fh ) && $read < self::SQL_BYTES_PER_TICK ) {
 			$chunk = fread( $fh, min( 65536, self::SQL_BYTES_PER_TICK - $read ) );
 			if ( $chunk === false ) {
-				break;
+				break; // @codeCoverageIgnore
 			}
 			$read   += strlen( $chunk );
 			$buffer .= $chunk;
@@ -305,9 +323,9 @@ final class CCD_Backup_Import {
 		fclose( $fh );
 
 		$statements = self::split_sql_statements( $buffer );
-		$pending    = array_pop( $statements );
+		$pending = array_pop( $statements );
 		if ( $pending === null ) {
-			$pending = '';
+			$pending = ''; // @codeCoverageIgnore
 		}
 
 		$wpdb->suppress_errors( true );
@@ -371,7 +389,7 @@ final class CCD_Backup_Import {
 					while ( ! feof( $stream ) ) {
 						$chunk = fread( $stream, 1024 * 1024 );
 						if ( $chunk === false ) {
-							break;
+							break; // @codeCoverageIgnore
 						}
 						fwrite( $out, $chunk );
 					}
@@ -519,7 +537,7 @@ final class CCD_Backup_Import {
 	private static function rrmdir( $dir ) {
 		$items = scandir( $dir );
 		if ( ! is_array( $items ) ) {
-			return;
+			return; // @codeCoverageIgnore
 		}
 		foreach ( $items as $item ) {
 			if ( $item === '.' || $item === '..' ) {

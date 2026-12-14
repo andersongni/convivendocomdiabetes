@@ -3,6 +3,7 @@
  * CCD Backup bootstrap — native backup/restore + Google Drive.
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -72,6 +73,7 @@ add_action(
 	},
 	30
 );
+// @codeCoverageIgnoreEnd
 
 add_action(
 	'admin_init',
@@ -84,5 +86,7 @@ add_action(
 	}
 );
 
+// @codeCoverageIgnoreStart
 CCD_Backup_Ajax::init();
 CCD_Backup_Admin::init();
+// @codeCoverageIgnoreEnd

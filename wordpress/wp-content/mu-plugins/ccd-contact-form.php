@@ -602,6 +602,18 @@ add_action(
 	padding-right: 2.4rem !important;
 	cursor: pointer;
 }
+/* E-mail: envelope à esquerda (JS) — nunca chevron de dropdown. */
+.ccd-contact div.wpforms-container-full#wpforms-2765 .wpforms-field-email input[type="email"],
+.ccd-contact div.wpforms-container-full#wpforms-2765 .wpforms-field input[type="email"] {
+	background-image: none !important;
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	cursor: text !important;
+	padding-right: 1rem !important;
+}
+.ccd-contact .wpforms-field-email .ccd-field-icon {
+	color: #5a6f82 !important;
+}
 .ccd-contact div.wpforms-container-full#wpforms-2765 .wpforms-field input::placeholder,
 .ccd-contact div.wpforms-container-full#wpforms-2765 .wpforms-field textarea::placeholder {
 	color: #8aa0ad !important;
@@ -713,11 +725,11 @@ add_action(
 }
 CSS;
 
-		wp_register_style( 'ccd-contact-form', false, array(), '3.0.1' );
+		wp_register_style( 'ccd-contact-form', false, array(), '3.0.2' );
 		wp_enqueue_style( 'ccd-contact-form' );
 		wp_add_inline_style( 'ccd-contact-form', $css );
 
-		wp_register_script( 'ccd-contact-form', false, array(), '3.0.1', true );
+		wp_register_script( 'ccd-contact-form', false, array(), '3.0.2', true );
 		wp_enqueue_script( 'ccd-contact-form' );
 		wp_add_inline_script(
 			'ccd-contact-form',

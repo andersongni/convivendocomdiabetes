@@ -185,6 +185,27 @@ foreach ($posts as $slug => $desc) {
 }
 ' >/dev/null 2>&1 || true
 
+echo "[ci-seed] menu primary (lupa Buscar / nav real)..."
+MENU_ID="$("${WP[@]}" menu list --fields=term_id,slug --format=csv 2>/dev/null | awk -F, 'NR>1 && $2=="principal-ci"{print $1; exit}' || true)"
+if [ -z "${MENU_ID}" ]; then
+  MENU_ID="$("${WP[@]}" menu create 'Principal CI' --porcelain 2>/dev/null || true)"
+fi
+if [ -n "${MENU_ID}" ]; then
+  for slug in home blog contato clipping; do
+    pid="$("${WP[@]}" post list --post_type=page --name="${slug}" --field=ID 2>/dev/null | head -n1 || true)"
+    if [ -n "${pid}" ]; then
+      # Evita duplicar itens se o seed rodar 2x.
+      if ! "${WP[@]}" menu item list "${MENU_ID}" --fields=object_id --format=csv 2>/dev/null | grep -qE "^${pid}$"; then
+        "${WP[@]}" menu item add-post "${MENU_ID}" "${pid}" >/dev/null 2>&1 || true
+      fi
+    fi
+  done
+  "${WP[@]}" menu location assign "${MENU_ID}" primary >/dev/null 2>&1 || true
+  echo "[ci-seed] menu primary id=${MENU_ID}"
+else
+  echo "[ci-seed] WARN: nao criou menu primary (fallback Mesmerize + mu-plugin)"
+fi
+
 echo "[ci-seed] upload smoke..."
 printf 'ci-upload' | docker exec -i "${WP_NAME}" sh -c 'mkdir -p /var/www/html/wp-content/uploads/ci && cat > /var/www/html/wp-content/uploads/ci/probe.txt && chown -R www-data:www-data /var/www/html/wp-content/uploads/ci'
 

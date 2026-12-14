@@ -106,6 +106,28 @@ function ccd_search_inline_control_html( $context = 'header' ) {
 	return $html;
 }
 
+/**
+ * Item <li> desktop da lupa (idempotente).
+ *
+ * @return string
+ */
+function ccd_search_desktop_li_html() {
+	return '<li class="menu-item ccd-nav-search ccd-nav-search--desktop">'
+		. ccd_search_inline_control_html( 'header' )
+		. '</li>';
+}
+
+/**
+ * Barra mobile da lupa (irmã do <ul>; idempotente).
+ *
+ * @return string
+ */
+function ccd_search_mobile_bar_html() {
+	return '<div class="ccd-nav-search ccd-nav-search--mobile">'
+		. ccd_search_inline_control_html( 'mobile' )
+		. '</div>';
+}
+
 function ccd_search_nav_menu_items( $items, $args ) {
 	if ( is_admin() || ! is_object( $args ) ) {
 		return $items;
@@ -115,12 +137,11 @@ function ccd_search_nav_menu_items( $items, $args ) {
 	if ( $location !== 'primary' || $menu_id === 'offcanvas_menu' ) {
 		return $items;
 	}
+	if ( is_string( $items ) && str_contains( $items, 'ccd-nav-search--desktop' ) ) {
+		return $items;
+	}
 
-	$item  = '<li class="menu-item ccd-nav-search ccd-nav-search--desktop">';
-	$item .= ccd_search_inline_control_html( 'header' );
-	$item .= '</li>';
-
-	return $items . $item;
+	return $items . ccd_search_desktop_li_html();
 }
 add_filter( 'wp_nav_menu_items', 'ccd_search_nav_menu_items', 20, 2 );
 
@@ -140,12 +161,58 @@ function ccd_search_nav_menu_wrap( $nav_menu, $args ) {
 	if ( $location !== 'primary' || $menu_id === 'offcanvas_menu' ) {
 		return $nav_menu;
 	}
-	$bar  = '<div class="ccd-nav-search ccd-nav-search--mobile">';
-	$bar .= ccd_search_inline_control_html( 'mobile' );
-	$bar .= '</div>';
-	return $nav_menu . $bar;
+	if ( ! is_string( $nav_menu ) || str_contains( $nav_menu, 'ccd-nav-search--mobile' ) ) {
+		return $nav_menu;
+	}
+	return $nav_menu . ccd_search_mobile_bar_html();
 }
 add_filter( 'wp_nav_menu', 'ccd_search_nav_menu_wrap', 20, 2 );
+
+/**
+ * Fallback Mesmerize (CI sem menu primary): injeta <li> antes do </ul>.
+ *
+ * @param string $after HTML.
+ * @return string
+ */
+function ccd_search_nomenu_after( $after ) {
+	if ( is_admin() ) {
+		return $after;
+	}
+	$after = is_string( $after ) ? $after : '';
+	if ( str_contains( $after, 'ccd-nav-search--desktop' ) ) {
+		return $after;
+	}
+	return ccd_search_desktop_li_html() . $after;
+}
+add_filter( 'mesmerize_nomenu_after', 'ccd_search_nomenu_after', 20 );
+
+/**
+ * Fallback wp_page_menu do primary: acrescenta barra mobile após o menu.
+ *
+ * @param string $menu HTML.
+ * @param array  $args Args.
+ * @return string
+ */
+function ccd_search_wp_page_menu( $menu, $args ) {
+	if ( is_admin() || ! is_string( $menu ) ) {
+		return $menu;
+	}
+	$menu_id = '';
+	if ( is_array( $args ) && isset( $args['menu_id'] ) ) {
+		$menu_id = (string) $args['menu_id'];
+	}
+	if ( $menu_id !== 'mainmenu_container' && ! str_contains( $menu, 'id="main_menu"' ) ) {
+		return $menu;
+	}
+	if ( ! str_contains( $menu, 'ccd-nav-search--desktop' ) ) {
+		$menu = preg_replace( '#</ul>#', ccd_search_desktop_li_html() . '</ul>', $menu, 1 );
+	}
+	if ( ! str_contains( $menu, 'ccd-nav-search--mobile' ) ) {
+		$menu .= ccd_search_mobile_bar_html();
+	}
+	return $menu;
+}
+add_filter( 'wp_page_menu', 'ccd_search_wp_page_menu', 20, 2 );
 
 /**
  * Busca no rodapé do offcanvas (mobile) — mesma lupa/expansão.

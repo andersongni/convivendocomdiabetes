@@ -38,6 +38,18 @@ final class SearchFormTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/type="button"/', $html );
 	}
 
+	public function test_fallback_page_menu_injects_desktop_and_mobile_search(): void {
+		$menu = '<div class="menu"><ul id="main_menu" class="main-menu"><li><a href="/">Home</a></li></ul></div>';
+		$out  = ccd_search_wp_page_menu( $menu, array( 'menu_id' => 'mainmenu_container' ) );
+		$this->assertStringContainsString( 'ccd-nav-search--desktop', $out );
+		$this->assertStringContainsString( 'ccd-nav-search--mobile', $out );
+		$this->assertStringContainsString( 'aria-label="Buscar"', $out );
+		// Idempotente.
+		$again = ccd_search_wp_page_menu( $out, array( 'menu_id' => 'mainmenu_container' ) );
+		$this->assertSame( 1, substr_count( $again, 'ccd-nav-search--desktop' ) );
+		$this->assertSame( 1, substr_count( $again, 'ccd-nav-search--mobile' ) );
+	}
+
 	public function test_hero_title_escapes_term(): void {
 		$GLOBALS['ccd_test']['is_search']    = true;
 		$GLOBALS['ccd_test']['search_query'] = '<script>x</script>';

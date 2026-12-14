@@ -337,15 +337,21 @@ function ccd_breadcrumb_inject_before_page_content( $html ) {
 		return $html;
 	}
 
+	$out = $html;
 	// Tema Mesmerize: <main id="page-content"> (não <div>).
 	if ( preg_match( '/<[a-z0-9]+\b[^>]*\bid=["\']page-content["\'][^>]*>/i', $html, $m, PREG_OFFSET_CAPTURE ) ) {
 		$pos = (int) $m[0][1];
-		return substr( $html, 0, $pos )
+		$out = substr( $html, 0, $pos )
 			. '<div class="ccd-page-chrome">' . $chrome . '</div>'
 			. substr( $html, $pos );
 	}
 
-	return $html;
+	// Nunca esvaziar resposta válida (regressão OB / PCRE).
+	if ( ! is_string( $out ) || ( $out === '' && $original !== '' ) ) {
+		return $original;
+	}
+
+	return $out;
 }
 
 /**
@@ -358,6 +364,11 @@ function ccd_breadcrumb_start_response_buffer() {
 		return;
 	}
 	if ( is_front_page() ) {
+		return;
+	}
+	// Peek sem consumir flag de chrome de busca (ccd_search_results_chrome_html).
+	$need_chrome = is_search() || count( ccd_breadcrumb_items() ) >= 2;
+	if ( ! $need_chrome ) {
 		return;
 	}
 	ob_start( 'ccd_breadcrumb_inject_before_page_content' );

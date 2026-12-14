@@ -217,6 +217,19 @@ fi
 
 echo "[ci] Hero de categoria sem intro/meta no banner (regressao)..."
 # Meta description no termo NAO pode vazar no hero (altura + mensagem indevida).
+# Tema Mesmerize/EmpowerWP e Yoast precisam estar ativos antes deste smoke
+# (wp-boot so faz fallback se o stylesheet do install fresco nao existir no disco).
+echo "[ci] Ativando tema + Yoast para o smoke de hero..."
+if ! docker exec "${WP_NAME}" wp theme activate empowerwp --allow-root --path=/var/www/html >/dev/null 2>&1 \
+  && ! docker exec "${WP_NAME}" wp theme activate mesmerize --allow-root --path=/var/www/html >/dev/null 2>&1; then
+  echo "[ci] FAIL: nao foi possivel ativar empowerwp/mesmerize"
+  docker exec "${WP_NAME}" wp theme list --allow-root --path=/var/www/html || true
+  exit 1
+fi
+docker exec "${WP_NAME}" wp plugin activate wordpress-seo --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp option patch update wpseo_titles stripcategorybase true --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+docker exec "${WP_NAME}" wp eval 'if (class_exists("WPSEO_Options")) { WPSEO_Options::set("stripcategorybase", true); }' --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+
 CI_CAT_SLUG='ci-hub'
 CI_CAT_MARKER='CCD_CI_CATEGORY_INTRO_MUST_NOT_APPEAR_IN_HERO'
 docker exec "${WP_NAME}" wp term create category 'CI Hub' \
@@ -229,17 +242,36 @@ curl -sS -o /dev/null --max-time 15 "${BASE}/" || true
 docker exec "${WP_NAME}" wp rewrite flush --hard --allow-root --path=/var/www/html >/dev/null 2>&1 || true
 
 cat_url=""
-for path in "/${CI_CAT_SLUG}/" "/category/${CI_CAT_SLUG}/"; do
-  code=$(curl -sS -L -o /tmp/ci-cat-hero.html -w '%{http_code}' --max-time 15 \
-    "${BASE}${path}" || echo 000)
-  # Exige markup real (nao so seletor .hero-title no CSS).
-  if [ "${code}" = "200" ] && grep -qiE '<[^>]+class=["'\''][^"'\'']*hero-title' /tmp/ci-cat-hero.html; then
-    cat_url="${path}"
-    break
-  fi
+for attempt in $(seq 1 6); do
+  for path in "/${CI_CAT_SLUG}/" "/category/${CI_CAT_SLUG}/"; do
+    code=$(curl -sS -L -o /tmp/ci-cat-hero.html -w '%{http_code}' --max-time 15 \
+      "${BASE}${path}" || echo 000)
+    # Exige markup real (nao so seletor .hero-title no CSS).
+    if [ "${code}" = "200" ] && grep -qiE '<[^>]+class=["'\''][^"'\'']*hero-title' /tmp/ci-cat-hero.html; then
+      cat_url="${path}"
+      break 2
+    fi
+  done
+  echo "[ci] categoria hero attempt ${attempt}: ainda sem 200+hero-title — flush e retry"
+  docker exec "${WP_NAME}" wp rewrite flush --hard --allow-root --path=/var/www/html >/dev/null 2>&1 || true
+  sleep 2
 done
 if [ -z "${cat_url}" ] || [ ! -s /tmp/ci-cat-hero.html ]; then
   echo "[ci] FAIL: arquivo de categoria ${CI_CAT_SLUG} nao respondeu 200 com hero"
+  echo "[ci] stylesheet=$(docker exec "${WP_NAME}" wp option get stylesheet --allow-root --path=/var/www/html 2>/dev/null || echo '?')"
+  echo "[ci] template=$(docker exec "${WP_NAME}" wp option get template --allow-root --path=/var/www/html 2>/dev/null || echo '?')"
+  for path in "/${CI_CAT_SLUG}/" "/category/${CI_CAT_SLUG}/"; do
+    code=$(curl -sS -L -o "/tmp/ci-cat-hero-diag.html" -w '%{http_code}' --max-time 15 \
+      "${BASE}${path}" || echo 000)
+    bytes=$(wc -c < /tmp/ci-cat-hero-diag.html 2>/dev/null || echo 0)
+    echo "[ci] diag ${path} => HTTP ${code} bytes=${bytes}"
+    grep -qiE '<[^>]+class=["'\''][^"'\'']*hero-title' /tmp/ci-cat-hero-diag.html \
+      && echo "[ci] diag ${path}: hero-title element present" \
+      || echo "[ci] diag ${path}: hero-title element AUSENTE"
+    head -c 400 /tmp/ci-cat-hero-diag.html 2>/dev/null | tr '\n' ' ' || true
+    echo
+  done
+  docker logs "${WP_NAME}" 2>&1 | tail -n 40 || true
   exit 1
 fi
 echo "[ci] categoria hero via ${cat_url}"

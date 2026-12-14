@@ -210,16 +210,6 @@ final class CorePureClassesTest extends TestCase {
 		$this->assertNotContains( 'ccd-staging.example', $hosts );
 		$this->assertNotContains( '', $hosts );
 
-		// Host não-string (simula falha de preg_replace) é ignorado.
-		$GLOBALS['ccd_test']['env_url_rewrite_host'] = null;
-		$hosts_null = EnvUrlRewrite::sourceHosts(
-			'https://ccd-staging.example',
-			array(),
-			array( 'RAILWAY_PUBLIC_DOMAIN' => 'https://ghost.example' )
-		);
-		$this->assertNotContains( 'ghost.example', $hosts_null );
-		unset( $GLOBALS['ccd_test']['env_url_rewrite_host'] );
-
 		$html = 'See https://convivendocomdiabetes.com/blog and http://www.convivendocomdiabetes.com/x';
 		$out  = EnvUrlRewrite::rewrite( $html, 'https://stg.example', array( 'convivendocomdiabetes.com', 'www.convivendocomdiabetes.com' ) );
 		$this->assertStringContainsString( 'https://stg.example/blog', $out );

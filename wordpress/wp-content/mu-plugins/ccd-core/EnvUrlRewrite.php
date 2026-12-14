@@ -57,15 +57,8 @@ final class EnvUrlRewrite {
 			}
 			$raw  = preg_replace( '#^https?://#i', '', $raw );
 			$raw  = strtolower( rtrim( (string) $raw, '/' ) );
-			$host = preg_replace( '#/.*$#', '', $raw );
-			// Seam de teste: força retorno não-string (ex. null de preg_replace).
-			if ( array_key_exists( 'env_url_rewrite_host', $GLOBALS['ccd_test'] ?? array() ) ) {
-				$host = $GLOBALS['ccd_test']['env_url_rewrite_host'];
-			}
-			// Ramos separados: evita mutante LogicalAnd equivalente.
-			if ( ! is_string( $host ) ) {
-				continue;
-			}
+			// (string) cobre null de preg_replace; vazio fica de fora (sem LogicalAnd).
+			$host = (string) preg_replace( '#/.*$#', '', $raw );
 			if ( $host === '' ) {
 				continue;
 			}

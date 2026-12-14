@@ -285,11 +285,25 @@ docker exec "${MYSQL_NAME}" mysql -uroot -prootpass "${MYSQL_DB}" -e \
   "UPDATE wp_options SET option_value='a:1:{i:0;s:30:\"wordpress-seo/wp-seo.php\";}' WHERE option_name='active_plugins';" >/dev/null
 docker exec "${REDIS_NAME}" redis-cli -a "${REDIS_PASS}" FLUSHALL >/dev/null 2>&1 || true
 docker exec "${WP_NAME}" wp cache flush --allow-root --path=/var/www/html >/dev/null 2>&1 || true
-echo "[ci] mysql active_plugins=$(mysql_opt active_plugins | tr -d '\n' | head -c 120)"
-docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html 2>&1 | head -n 30 || true
+echo "[ci] mysql active_plugins=$(mysql_opt active_plugins | tr -d '\n' | head -c 160)"
+echo "[ci] probing wordpress-seo load..."
 docker exec "${WP_NAME}" wp eval '
+$plugin = WP_PLUGIN_DIR . "/wordpress-seo/wp-seo.php";
+echo "plugin_file=" . ( is_readable( $plugin ) ? "readable" : "MISSING" ) . "\n";
+echo "WP_PLUGIN_DIR=" . WP_PLUGIN_DIR . "\n";
+try {
+  require_once $plugin;
+  echo "require_ok class=" . ( class_exists( "WPSEO_Options" ) ? "yes" : "no" ) . "\n";
+} catch ( Throwable $e ) {
+  echo "require_throw=" . $e->getMessage() . " @ " . $e->getFile() . ":" . $e->getLine() . "\n";
+}
+' --allow-root --path=/var/www/html 2>&1 || true
+docker exec "${WP_NAME}" wp plugin list --allow-root --path=/var/www/html 2>&1 | head -n 40 || true
+docker exec "${WP_NAME}" wp eval '
+$db = $GLOBALS["wpdb"]->get_var( "SELECT option_value FROM {$GLOBALS["wpdb"]->options} WHERE option_name=\"active_plugins\" LIMIT 1" );
+echo "db_active_plugins=" . substr( (string) $db, 0, 160 ) . "\n";
 $active = (array) get_option( "active_plugins", array() );
-echo "active_plugins=" . implode( ",", $active ) . "\n";
+echo "get_option_active_plugins=" . implode( ",", $active ) . "\n";
 if ( ! class_exists( "WPSEO_Options" ) ) {
   fwrite( STDERR, "no WPSEO_Options after mysql activate\n" );
   exit( 1 );

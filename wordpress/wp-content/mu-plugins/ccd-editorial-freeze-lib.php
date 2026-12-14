@@ -4,9 +4,15 @@
  * Description: Guarda central — escritas editoriais (conteúdo/meta/alt) desligadas por padrão (D-1).
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+// @codeCoverageIgnoreEnd
+
+// @codeCoverageIgnoreStart
+require_once __DIR__ . '/ccd-core/EditorialFreeze.php';
+// @codeCoverageIgnoreEnd
 
 /**
  * Escritas editoriais liberadas?
@@ -20,14 +26,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return bool
  */
 function ccd_editorial_writes_allowed() {
-	if ( defined( 'CCD_EDITORIAL_WRITES_ALLOW' ) && true === CCD_EDITORIAL_WRITES_ALLOW ) {
-		return true;
+	$constant = null;
+	if ( defined( 'CCD_EDITORIAL_WRITES_ALLOW' ) ) {
+		$constant = ( true === CCD_EDITORIAL_WRITES_ALLOW );
 	}
-
-	if ( isset( $GLOBALS['ccd_test']['editorial_writes_allow'] )
-		&& true === $GLOBALS['ccd_test']['editorial_writes_allow'] ) {
-		return true;
+	$test = null;
+	if ( isset( $GLOBALS['ccd_test']['editorial_writes_allow'] ) ) {
+		$test = ( true === $GLOBALS['ccd_test']['editorial_writes_allow'] );
 	}
-
-	return false;
+	return \Ccd\EditorialFreeze::writesAllowed( $constant, $test );
 }

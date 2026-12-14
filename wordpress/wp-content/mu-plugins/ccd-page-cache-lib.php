@@ -5,6 +5,7 @@
  * @package CCD
  */
 
+// @codeCoverageIgnoreStart
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -31,3 +32,4 @@ if ( ! function_exists( 'ccd_html_cache_control_value' ) ) {
 		return \Ccd\PageCacheGuard::cacheControlValue( (bool) $is_admin, (bool) $is_logged_in );
 	}
 }
+// @codeCoverageIgnoreEnd

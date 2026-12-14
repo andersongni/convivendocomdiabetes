@@ -27,8 +27,11 @@ jobs:
           CCD_STAGING_HTTP_USER: ${{ secrets.CCD_STAGING_HTTP_USER }}
           CCD_STAGING_HTTP_PASS: ${{ secrets.CCD_STAGING_HTTP_PASS }}
           STAGING_BASE: ${{ vars.STAGING_BASE }}
+          # Falha se o HTML/header do staging não tiver o SHA do commit esperado.
+          EXPECTED_DEPLOY_SHA: ${{ github.event.client_payload.commit_sha || github.event.client_payload.sha || github.sha }}
         run: |
           set -euo pipefail
           chmod +x scripts/smoke-staging.sh
           # STAGING_BASE opcional (vars); script tem default público do staging.
+          echo "EXPECTED_DEPLOY_SHA=${EXPECTED_DEPLOY_SHA}"
           ./scripts/smoke-staging.sh

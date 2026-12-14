@@ -33,10 +33,17 @@ COPY scripts/prod-entrypoint.sh /usr/local/bin/prod-entrypoint.sh
 COPY scripts/wp-boot.sh /usr/local/bin/wp-boot.sh
 COPY scripts/bind-apache-ports.sh /usr/local/bin/bind-apache-ports.sh
 
+# SHA do commit (Railway injeta RAILWAY_GIT_COMMIT_SHA no build).
+ARG RAILWAY_GIT_COMMIT_SHA=
+ENV CCD_DEPLOY_SHA=$RAILWAY_GIT_COMMIT_SHA
+
+# Redeclara ARG para o RUN (escopo Docker após ENV).
+ARG RAILWAY_GIT_COMMIT_SHA
 RUN set -eux; \
   cp -a /usr/src/wordpress/. /var/www/html/; \
   rm -rf /var/www/html/wp-content; \
   mv /tmp/site-wp-content /var/www/html/wp-content; \
+  printf '%s' "${RAILWAY_GIT_COMMIT_SHA}" > /var/www/html/wp-content/ccd-deploy-sha.txt; \
   cp -a /tmp/site-htaccess /var/www/html/.htaccess; \
   cp -a /tmp/google-site-verification.html /var/www/html/google3f717244fc46e406.html; \
   rm -f /tmp/google-site-verification.html; \

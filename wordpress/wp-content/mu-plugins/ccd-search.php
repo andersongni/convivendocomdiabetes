@@ -18,7 +18,7 @@ function ccd_search_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.0.0';
+	$ver = '1.1.1';
 	if ( get_option( 'ccd_search_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -46,28 +46,13 @@ function ccd_search_form_html( $variant = 'header' ) {
 	$label  = 'Buscar no site';
 	$btn    = 'Buscar';
 
-	ob_start();
-	?>
-	<form class="ccd-search-form ccd-search-form--<?php echo esc_attr( $variant ); ?>" role="search" method="get" action="<?php echo $action; ?>">
-		<label class="ccd-search-form__label" for="<?php echo esc_attr( $input_id ); ?>"><?php echo esc_html( $label ); ?></label>
-		<div class="ccd-search-form__row">
-			<input
-				type="search"
-				id="<?php echo esc_attr( $input_id ); ?>"
-				class="ccd-search-form__input"
-				name="s"
-				value="<?php echo esc_attr( $value ); ?>"
-				placeholder="Buscar…"
-				autocomplete="off"
-				enterkeyhint="search"
-			/>
-			<button type="submit" class="ccd-search-form__submit">
-				<span class="ccd-search-form__submit-text"><?php echo esc_html( $btn ); ?></span>
-			</button>
-		</div>
-	</form>
-	<?php
-	return (string) ob_get_clean();
+	// String pura (sem ob_start): chamado também de dentro do callback de OB.
+	return '<form class="ccd-search-form ccd-search-form--' . esc_attr( $variant ) . '" role="search" method="get" action="' . $action . '">'
+		. '<label class="ccd-search-form__label" for="' . esc_attr( $input_id ) . '">' . esc_html( $label ) . '</label>'
+		. '<div class="ccd-search-form__row">'
+		. '<input type="search" id="' . esc_attr( $input_id ) . '" class="ccd-search-form__input" name="s" value="' . esc_attr( $value ) . '" placeholder="Buscar…" autocomplete="off" enterkeyhint="search" />'
+		. '<button type="submit" class="ccd-search-form__submit"><span class="ccd-search-form__submit-text">' . esc_html( $btn ) . '</span></button>'
+		. '</div></form>';
 }
 
 /**
@@ -221,14 +206,67 @@ add_filter( 'wp_robots', static function ( $robots ) {
 add_filter( 'wpseo_robots', 'ccd_search_robots', 30 );
 
 /**
- * Contagem + estado vazio / formulário nos resultados.
+ * Sugestões genéricas no estado vazio (não editorial — termos de navegação).
  *
+ * @return string
+ */
+function ccd_search_empty_suggestions_html() {
+	$blog_url = get_permalink( (int) get_option( 'page_for_posts' ) );
+	if ( ! is_string( $blog_url ) || $blog_url === '' ) {
+		$blog_url = home_url( '/' );
+	}
+	$links = array(
+		array(
+			'label' => 'Diabetes tipo 2',
+			'url'   => home_url( '/?s=' . rawurlencode( 'diabetes tipo 2' ) ),
+		),
+		array(
+			'label' => 'Alimentação',
+			'url'   => home_url( '/?s=' . rawurlencode( 'alimentação' ) ),
+		),
+		array(
+			'label' => 'Receitas',
+			'url'   => home_url( '/?s=' . rawurlencode( 'receitas' ) ),
+		),
+		array(
+			'label' => 'Ver o blog',
+			'url'   => $blog_url,
+		),
+	);
+
+	$html = '<ul class="ccd-search-results__suggestions">';
+	foreach ( $links as $link ) {
+		$html .= sprintf(
+			'<li><a href="%s">%s</a></li>',
+			esc_url( $link['url'] ),
+			esc_html( $link['label'] )
+		);
+	}
+	$html .= '</ul>';
+	return $html;
+}
+
+/**
  * @return void
  */
-function ccd_search_results_chrome() {
-	if ( ! is_search() || ! is_main_query() ) {
-		return;
+function ccd_search_empty_suggestions() {
+	echo ccd_search_empty_suggestions_html();
+}
+
+/**
+ * Contagem + estado vazio / formulário nos resultados (string; seguro em OB).
+ * Injetado antes de #page-content (fora da onda) via ccd-breadcrumb buffer.
+ *
+ * @return string
+ */
+function ccd_search_results_chrome_html() {
+	if ( ! is_search() ) {
+		return '';
 	}
+	if ( ! empty( $GLOBALS['ccd_search_chrome_printed'] ) ) {
+		return '';
+	}
+	$GLOBALS['ccd_search_chrome_printed'] = true;
 
 	global $wp_query;
 	$term = get_search_query( false );
@@ -236,31 +274,133 @@ function ccd_search_results_chrome() {
 		$term = '';
 	}
 	$term_display = esc_html( $term );
-	$found        = (int) $wp_query->found_posts;
+	$found        = isset( $wp_query->found_posts ) ? (int) $wp_query->found_posts : 0;
 
-	echo '<div class="ccd-search-results">';
+	$html = '<div class="ccd-search-results">';
 
 	if ( trim( $term ) === '' ) {
-		echo '<p class="ccd-search-results__lead">Digite um termo para buscar no site.</p>';
-		echo ccd_search_form_html( 'empty' );
-		echo '</div>';
-		return;
+		$html .= '<p class="ccd-search-results__lead">Digite um termo para buscar no site.</p>';
+		$html .= ccd_search_form_html( 'empty' );
+		$html .= '<p class="ccd-search-results__hint">Sugestões:</p>';
+		$html .= ccd_search_empty_suggestions_html();
+		$html .= '</div>';
+		return $html;
 	}
 
 	if ( $found > 0 ) {
 		$count_label = ( 1 === $found )
 			? sprintf( '1 resultado para “%s”.', $term )
 			: sprintf( '%s resultados para “%s”.', number_format_i18n( $found ), $term );
-		echo '<p class="ccd-search-results__count">' . esc_html( $count_label ) . '</p>';
+		$html .= '<p class="ccd-search-results__count">' . esc_html( $count_label ) . '</p>';
 	} else {
-		echo '<p class="ccd-search-results__empty">Nenhum resultado para “' . $term_display . '”.</p>';
-		echo '<p class="ccd-search-results__hint">Tente outras palavras ou navegue pelo blog.</p>';
-		echo ccd_search_form_html( 'empty' );
+		$html .= '<div class="ccd-search-empty">';
+		$html .= '<p class="ccd-search-results__empty">Nenhum resultado para “' . $term_display . '”.</p>';
+		$html .= '<p class="ccd-search-results__hint">Tente outras palavras ou escolha uma sugestão:</p>';
+		$html .= ccd_search_form_html( 'empty' );
+		$html .= ccd_search_empty_suggestions_html();
+		$html .= '</div>';
 	}
 
-	echo '</div>';
+	$html .= '</div>';
+	return $html;
 }
-add_action( 'mesmerize_after_inner_page_header_content', 'ccd_search_results_chrome', 12 );
+
+/**
+ * @return void
+ */
+function ccd_search_results_chrome() {
+	echo ccd_search_results_chrome_html();
+}
+
+/**
+ * Suprime o formulário legado do tema na página de busca (evita 2º campo no rodapé do loop).
+ *
+ * @param string $form Form HTML.
+ * @return string
+ */
+function ccd_search_suppress_theme_form( $form ) {
+	if ( is_search() ) {
+		return '';
+	}
+	return $form;
+}
+add_filter( 'get_search_form', 'ccd_search_suppress_theme_form', 99 );
+
+/**
+ * Remove o bloco legado “Nothing Found” + formulário do tema no HTML final da busca.
+ * Nunca esvazia a resposta: falha de PCRE devolve o HTML original.
+ *
+ * @param string $html HTML.
+ * @return string
+ */
+function ccd_search_strip_theme_none_html( $html ) {
+	if ( ! is_search() || ! is_string( $html ) || $html === '' ) {
+		return $html;
+	}
+	$out = $html;
+	// content-none do Mesmerize: post-content-single com page-title “Nothing Found”.
+	if ( stripos( $out, 'Nothing Found' ) !== false ) {
+		$stripped_none = preg_replace(
+			'#<div id="post-\d+"[^>]*>\s*<div class="post-content-single">\s*<h3 class="page-title">[^<]*Nothing Found[^<]*</h3>[\s\S]*?</div>\s*</div>#i',
+			'',
+			$out,
+			1
+		);
+		if ( is_string( $stripped_none ) && $stripped_none !== '' ) {
+			$out = $stripped_none;
+		}
+	}
+	// Forms legado do tema (não remove .ccd-search-form).
+	$stripped_forms = preg_replace_callback(
+		'#<form\b[^>]*>[\s\S]*?</form>#i',
+		static function ( $m ) {
+			$tag = $m[0];
+			if ( stripos( $tag, 'ccd-search-form' ) !== false ) {
+				return $tag;
+			}
+			if ( ! preg_match( '/\bsearch-form\b/i', $tag ) && ! preg_match( '/name=["\']s["\']/', $tag ) ) {
+				return $tag;
+			}
+			return '';
+		},
+		$out
+	);
+	if ( is_string( $stripped_forms ) && $stripped_forms !== '' ) {
+		$out = $stripped_forms;
+	}
+	return $out;
+}
+add_filter( 'ccd_breadcrumb_response_html', 'ccd_search_strip_theme_none_html', 20 );
+
+/**
+ * Marca resultados que são páginas institucionais.
+ *
+ * @param string[] $classes Classes.
+ * @return string[]
+ */
+function ccd_search_post_class( $classes ) {
+	if ( ! is_search() || get_post_type() !== 'page' ) {
+		return $classes;
+	}
+	$classes[] = 'ccd-search-result--page';
+	return $classes;
+}
+add_filter( 'post_class', 'ccd_search_post_class' );
+
+/**
+ * Garante “Leia mais” em pt-BR nos excerpts da busca/listagens.
+ *
+ * @param string $more More link.
+ * @return string
+ */
+function ccd_search_excerpt_more( $more ) {
+	$url = get_permalink();
+	if ( ! is_string( $url ) || $url === '' ) {
+		return $more;
+	}
+	return '&hellip; <a class="read-more" href="' . esc_url( $url ) . '">Leia mais</a>';
+}
+add_filter( 'excerpt_more', 'ccd_search_excerpt_more', 30 );
 
 /**
  * Paginação de busca: rótulo acessível em português.
@@ -389,10 +529,10 @@ function ccd_search_assets() {
 .ccd-search-offcanvas .ccd-search-form__input {
 	color: inherit;
 }
-.ccd-search-results {
-	max-width: 1100px;
-	margin: 0 auto 1rem;
-	padding: 0 1.25rem;
+.ccd-page-chrome .ccd-search-results {
+	max-width: none;
+	margin: 0 0 1rem;
+	padding: 0;
 	color: #243944;
 }
 .ccd-search-results__count,
@@ -407,6 +547,70 @@ function ccd_search_assets() {
 	max-width: 36rem;
 	margin: 0.75rem 0 1rem;
 }
+.ccd-search-results__suggestions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 0.65rem;
+	margin: 0 0 1.25rem;
+	padding: 0;
+	list-style: none;
+}
+.ccd-search-results__suggestions a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 0.35rem 0.85rem;
+	border-radius: 999px;
+	border: 1px solid rgba(2, 119, 189, 0.35);
+	background: #fff;
+	color: #01579b;
+	font-weight: 600;
+	text-decoration: none;
+}
+.ccd-search-results__suggestions a:hover,
+.ccd-search-results__suggestions a:focus-visible {
+	background: #e3f2fd;
+	color: #013a63;
+}
+.ccd-search-results__suggestions a:focus-visible {
+	outline: 3px solid #0288d1;
+	outline-offset: 2px;
+}
+/* Cards de resultado: imagem + meta + Leia mais sempre. */
+.search .blog-post.card .post-content {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+.search .blog-post.card .post-excerpt .read-more {
+	display: inline-flex !important;
+	margin-top: 0.5rem;
+	font-weight: 700 !important;
+}
+.search .ccd-search-result--page .post-title a::after {
+	content: "Página";
+	display: inline-block;
+	margin-left: 0.5rem;
+	padding: 0.15rem 0.5rem;
+	border-radius: 999px;
+	background: #e3f2fd;
+	color: #01579b;
+	font-size: 0.75rem;
+	font-weight: 700;
+	vertical-align: middle;
+	text-decoration: none;
+}
+.search .mesmerize-post-list-item-thumb-placeholder,
+.search .post-thumb-container svg.mesmerize-post-list-item-thumb-placeholder {
+	background: #e8f4fb;
+}
+/* Esconde residual do content-none legado (inglês + 2º form). */
+body.search-no-results .post-content-single > h3.page-title,
+body.search-no-results .search-form:not(.ccd-search-form),
+body.search .content-none,
+body.search-no-results #page-content .post-content-single {
+	display: none !important;
+}
 @media (max-width: 767px) {
 	/* No mobile o offcanvas carrega a busca; esconde o item desktop do menu. */
 	#main_menu > .ccd-nav-search {
@@ -420,7 +624,7 @@ function ccd_search_assets() {
 }
 CSS;
 
-	wp_register_style( 'ccd-search', false, array(), '1.0.0' );
+	wp_register_style( 'ccd-search', false, array(), '1.1.1' );
 	wp_enqueue_style( 'ccd-search' );
 	wp_add_inline_style( 'ccd-search', $css );
 
@@ -464,7 +668,7 @@ CSS;
 	});
 })();
 JS;
-	wp_register_script( 'ccd-search', false, array(), '1.0.0', true );
+	wp_register_script( 'ccd-search', false, array(), '1.1.1', true );
 	wp_enqueue_script( 'ccd-search' );
 	wp_add_inline_script( 'ccd-search', $js );
 }

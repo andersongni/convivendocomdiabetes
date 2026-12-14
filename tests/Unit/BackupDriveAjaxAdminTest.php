@@ -8,9 +8,12 @@ use CCD_Test_DieExit;
 use CCD_Test_JsonExit;
 use CCD_Test_RedirectExit;
 use Ccd\Tests\Unit\Support\DriveHttpMock;
+use Ccd\Tests\Unit\Support\UsesIsolatedBackupDir;
 use PHPUnit\Framework\TestCase;
 
 final class BackupDriveAjaxAdminTest extends TestCase {
+	use UsesIsolatedBackupDir;
+
 	public static function setUpBeforeClass(): void {
 		require_once dirname( __DIR__ ) . '/load-ccd-backup.php';
 	}
@@ -21,7 +24,7 @@ final class BackupDriveAjaxAdminTest extends TestCase {
 		DriveHttpMock::reset();
 		DriveHttpMock::install();
 		$GLOBALS['ccd_test']['capabilities']['export'] = true;
-		\CCD_Backup_Paths::ensure_backup_dir();
+		$this->setUpIsolatedBackupDir();
 		\CCD_Backup_Settings::update(
 			array(
 				'enable'            => true,
@@ -42,6 +45,10 @@ final class BackupDriveAjaxAdminTest extends TestCase {
 		);
 		putenv( 'CCD_BACKUP_CLIENT_SECRET=sec' );
 		$_ENV['CCD_BACKUP_CLIENT_SECRET'] = 'sec';
+	}
+
+	protected function tearDown(): void {
+		$this->tearDownIsolatedBackupDir();
 	}
 
 	public function testDriveOAuthAndHttpLayers(): void {
@@ -67,7 +74,14 @@ final class BackupDriveAjaxAdminTest extends TestCase {
 		touch( $file, 20 );
 		$this->assertTrue( \CCD_Backup_Drive::local_is_synced( $file ) );
 		\CCD_Backup_Drive::update_upload_progress( $file, 1, 10, true );
-		$this->assertNotEmpty( \CCD_Backup_Drive::collect_pending_backups() );
+		// Synced files are excluded from pending.
+		$this->assertSame( array(), \CCD_Backup_Drive::collect_pending_backups() );
+
+		$pending = \CCD_Backup_Paths::backup_dir() . '/pending.ccdbackup';
+		file_put_contents( $pending, str_repeat( 'p', 12 ) );
+		$found = \CCD_Backup_Drive::collect_pending_backups();
+		$this->assertNotEmpty( $found );
+		$this->assertContains( $pending, $found );
 	}
 
 	public function testDriveUploadRotateAndPluginBundle(): void {

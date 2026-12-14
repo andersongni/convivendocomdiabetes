@@ -25,6 +25,19 @@ final class SearchFormTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/id="ccd-search-results-field"/', $html );
 	}
 
+	public function test_inline_control_is_icon_only_with_aria(): void {
+		$html = ccd_search_inline_control_html( 'header' );
+
+		$this->assertStringContainsString( 'aria-label="Buscar"', $html );
+		$this->assertStringContainsString( 'aria-expanded="false"', $html );
+		$this->assertStringContainsString( 'aria-controls="ccd-search-header-panel"', $html );
+		$this->assertStringContainsString( 'ccd-nav-search__icon', $html );
+		$this->assertStringContainsString( 'placeholder="Buscar…"', $html );
+		$this->assertStringNotContainsString( 'ccd-nav-search__toggle-label', $html );
+		$this->assertStringNotContainsString( 'ccd-nav-search__panel', $html );
+		$this->assertMatchesRegularExpression( '/type="button"/', $html );
+	}
+
 	public function test_hero_title_escapes_term(): void {
 		$GLOBALS['ccd_test']['is_search']    = true;
 		$GLOBALS['ccd_test']['search_query'] = '<script>x</script>';

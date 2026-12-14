@@ -18,7 +18,7 @@ function ccd_search_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.1.1';
+	$ver = '1.3.0';
 	if ( get_option( 'ccd_search_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -26,6 +26,18 @@ function ccd_search_cache_bust() {
 	update_option( 'ccd_search_cache_bust', $ver, false );
 }
 add_action( 'init', 'ccd_search_cache_bust', 1 );
+
+/**
+ * Ícone SVG da lupa (stroke alinhado ao menu).
+ *
+ * @return string
+ */
+function ccd_search_icon_svg() {
+	return '<svg class="ccd-nav-search__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'
+		. '<circle cx="10.5" cy="10.5" r="6.25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+		. '<path d="M15.5 15.5 L20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+		. '</svg>';
+}
 
 /**
  * Formulário de busca acessível (nativo ?s=).
@@ -62,6 +74,38 @@ function ccd_search_form_html( $variant = 'header' ) {
  * @param object $args  wp_nav_menu args.
  * @return string
  */
+/**
+ * Markup do controle lupa + expansão inline (header ou offcanvas).
+ *
+ * @param string $context header|offcanvas.
+ * @return string
+ */
+function ccd_search_inline_control_html( $context = 'header' ) {
+	$allowed = array( 'header', 'offcanvas', 'mobile' );
+	$context = in_array( $context, $allowed, true ) ? $context : 'header';
+	$panel_id  = 'ccd-search-' . $context . '-panel';
+	$input_id  = 'ccd-search-' . $context . '-field';
+	$action    = esc_url( home_url( '/' ) );
+	$value     = get_search_query( false );
+	if ( ! is_string( $value ) ) {
+		$value = '';
+	}
+
+	$html  = '<div class="ccd-nav-search__shell">';
+	$html .= '<form class="ccd-nav-search__form ccd-search-form ccd-search-form--' . esc_attr( $context ) . '" role="search" method="get" action="' . $action . '">';
+	$html .= '<div id="' . esc_attr( $panel_id ) . '" class="ccd-nav-search__expand" hidden>';
+	$html .= '<label class="screen-reader-text" for="' . esc_attr( $input_id ) . '">Buscar no site</label>';
+	$html .= '<input type="search" id="' . esc_attr( $input_id ) . '" class="ccd-nav-search__input ccd-search-form__input" name="s" value="' . esc_attr( $value ) . '" placeholder="Buscar…" autocomplete="off" enterkeyhint="search" />';
+	$html .= '</div>';
+	$html .= '<button type="button" class="ccd-nav-search__toggle" aria-label="Buscar" aria-expanded="false" aria-controls="' . esc_attr( $panel_id ) . '">';
+	$html .= ccd_search_icon_svg();
+	$html .= '<span class="screen-reader-text">Buscar</span>';
+	$html .= '</button>';
+	$html .= '</form></div>';
+
+	return $html;
+}
+
 function ccd_search_nav_menu_items( $items, $args ) {
 	if ( is_admin() || ! is_object( $args ) ) {
 		return $items;
@@ -72,38 +116,45 @@ function ccd_search_nav_menu_items( $items, $args ) {
 		return $items;
 	}
 
-	$toggle_id = 'ccd-search-header-panel';
-	$input_id  = 'ccd-search-header-field';
-	$action    = esc_url( home_url( '/' ) );
-	$value     = get_search_query( false );
-	if ( ! is_string( $value ) ) {
-		$value = '';
-	}
-
-	$item  = '<li class="menu-item ccd-nav-search">';
-	$item .= '<button type="button" class="ccd-nav-search__toggle" aria-expanded="false" aria-controls="' . esc_attr( $toggle_id ) . '">';
-	$item .= '<span class="ccd-nav-search__toggle-label">Buscar</span>';
-	$item .= '</button>';
-	$item .= '<div id="' . esc_attr( $toggle_id ) . '" class="ccd-nav-search__panel" hidden>';
-	$item .= '<form class="ccd-search-form ccd-search-form--header" role="search" method="get" action="' . $action . '">';
-	$item .= '<label class="ccd-search-form__label" for="' . esc_attr( $input_id ) . '">Buscar no site</label>';
-	$item .= '<div class="ccd-search-form__row">';
-	$item .= '<input type="search" id="' . esc_attr( $input_id ) . '" class="ccd-search-form__input" name="s" value="' . esc_attr( $value ) . '" placeholder="Buscar…" autocomplete="off" enterkeyhint="search" />';
-	$item .= '<button type="submit" class="ccd-search-form__submit"><span class="ccd-search-form__submit-text">Buscar</span></button>';
-	$item .= '</div></form></div></li>';
+	$item  = '<li class="menu-item ccd-nav-search ccd-nav-search--desktop">';
+	$item .= ccd_search_inline_control_html( 'header' );
+	$item .= '</li>';
 
 	return $items . $item;
 }
 add_filter( 'wp_nav_menu_items', 'ccd_search_nav_menu_items', 20, 2 );
 
 /**
- * Busca no rodapé do offcanvas (mobile).
+ * Lupa visível no mobile (irmã do menu; o <ul> some no breakpoint).
+ *
+ * @param string   $nav_menu HTML do menu.
+ * @param stdClass $args     Args.
+ * @return string
+ */
+function ccd_search_nav_menu_wrap( $nav_menu, $args ) {
+	if ( is_admin() || ! is_object( $args ) ) {
+		return $nav_menu;
+	}
+	$location = isset( $args->theme_location ) ? (string) $args->theme_location : '';
+	$menu_id  = isset( $args->menu_id ) ? (string) $args->menu_id : '';
+	if ( $location !== 'primary' || $menu_id === 'offcanvas_menu' ) {
+		return $nav_menu;
+	}
+	$bar  = '<div class="ccd-nav-search ccd-nav-search--mobile">';
+	$bar .= ccd_search_inline_control_html( 'mobile' );
+	$bar .= '</div>';
+	return $nav_menu . $bar;
+}
+add_filter( 'wp_nav_menu', 'ccd_search_nav_menu_wrap', 20, 2 );
+
+/**
+ * Busca no rodapé do offcanvas (mobile) — mesma lupa/expansão.
  *
  * @return void
  */
 function ccd_search_offcanvas_footer() {
-	echo '<div class="ccd-search-offcanvas">';
-	echo ccd_search_form_html( 'offcanvas' );
+	echo '<div class="ccd-search-offcanvas ccd-nav-search ccd-nav-search--offcanvas">';
+	echo ccd_search_inline_control_html( 'offcanvas' );
 	echo '</div>';
 }
 add_action( 'mesmerize_offcanvas_primary_menu_footer', 'ccd_search_offcanvas_footer', 10 );
@@ -497,6 +548,7 @@ function ccd_search_assets() {
 	}
 
 	$css = <<<'CSS'
+/* Lupa no menu: mesma geometria dos itens; expansão absolute para a esquerda. */
 .ccd-nav-search,
 #main_menu > li.ccd-nav-search,
 ul.main-menu > li.ccd-nav-search {
@@ -505,46 +557,118 @@ ul.main-menu > li.ccd-nav-search {
 	position: relative;
 	list-style: none;
 	margin-left: auto !important;
+	padding: 0 !important;
+}
+.ccd-nav-search__shell,
+.ccd-nav-search__form {
+	display: flex;
+	align-items: center;
+	position: relative;
+	height: 2.75rem;
+	margin: 0;
 }
 .ccd-nav-search__toggle {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 44px;
-	min-height: 44px;
-	padding: 0.4rem 0.75rem;
-	border: 1px solid rgba(2, 119, 189, 0.35);
-	border-radius: 999px;
-	background: #ffffff;
-	color: #01579b;
-	font-weight: 700;
-	font-size: 0.95rem;
+	box-sizing: border-box;
+	min-width: 40px;
+	min-height: 40px;
+	width: auto;
+	height: 2.75rem;
+	padding: 0 0.85rem;
+	margin: 0;
+	border: 0;
+	border-bottom: 3px solid #03a9f4;
+	border-radius: 0;
+	background: transparent;
+	color: #243944;
+	font: inherit;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	line-height: 1.2;
 	cursor: pointer;
+	appearance: none;
+	-webkit-appearance: none;
 }
 .ccd-nav-search__toggle:hover,
-.ccd-nav-search__toggle:focus-visible {
-	background: #e3f2fd;
-	color: #013a63;
+.ccd-nav-search__toggle:focus-visible,
+.ccd-nav-search.is-open .ccd-nav-search__toggle,
+.ccd-nav-search__shell:focus-within .ccd-nav-search__toggle {
+	color: #03a9f4;
 }
 .ccd-nav-search__toggle:focus-visible {
 	outline: 3px solid #0288d1;
 	outline-offset: 2px;
 }
-.ccd-nav-search__panel {
-	position: absolute;
-	top: calc(100% + 0.35rem);
-	right: 0;
-	z-index: 40;
-	width: min(22rem, calc(100vw - 2rem));
-	padding: 0.85rem;
-	border: 1px solid #cfd8dc;
-	border-radius: 12px;
-	background: #ffffff;
-	box-shadow: 0 12px 28px rgba(15, 36, 51, 0.16);
+.ccd-nav-search__icon {
+	display: block;
+	flex: 0 0 auto;
 }
-.ccd-nav-search__panel[hidden] {
+.ccd-nav-search__expand {
+	position: absolute;
+	right: 100%;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	width: 0;
+	max-width: min(18rem, calc(100vw - 6rem));
+	height: 2.5rem;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	opacity: 0;
+	pointer-events: none;
+	visibility: hidden;
+	background: #ffffff;
+	border: 1.5px solid rgba(3, 169, 244, 0.45);
+	border-radius: 999px;
+	box-shadow: 0 8px 20px rgba(15, 36, 51, 0.12);
+	transition: width 0.22s ease, opacity 0.18s ease, padding 0.22s ease, visibility 0s linear 0.22s;
+}
+.ccd-nav-search.is-open .ccd-nav-search__expand {
+	width: min(16rem, calc(100vw - 7rem));
+	padding: 0 0.35rem 0 0.85rem;
+	opacity: 1;
+	pointer-events: auto;
+	visibility: visible;
+	transition: width 0.22s ease, opacity 0.18s ease, padding 0.22s ease, visibility 0s;
+}
+.ccd-nav-search__expand[hidden] {
 	display: none !important;
 }
+.ccd-nav-search__input.ccd-search-form__input,
+.ccd-nav-search__expand .ccd-nav-search__input {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	min-height: 2rem;
+	height: 2rem;
+	margin: 0;
+	padding: 0.25rem 0.35rem;
+	border: 0 !important;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: #243944;
+	font-size: 0.95rem;
+	font-weight: 600;
+}
+.ccd-nav-search__input:focus-visible {
+	outline: none;
+}
+.ccd-nav-search__shell:focus-within .ccd-nav-search__expand {
+	outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.ccd-nav-search__expand {
+		transition: none !important;
+	}
+}
+/* Formulários de resultados / empty (página de busca). */
 .ccd-search-form__label {
 	display: block;
 	margin: 0 0 0.4rem;
@@ -557,7 +681,8 @@ ul.main-menu > li.ccd-nav-search {
 	gap: 0.5rem;
 	align-items: stretch;
 }
-.ccd-search-form__input {
+.ccd-search-form--results .ccd-search-form__input,
+.ccd-search-form--empty .ccd-search-form__input {
 	flex: 1 1 auto;
 	min-width: 0;
 	min-height: 44px;
@@ -568,7 +693,8 @@ ul.main-menu > li.ccd-nav-search {
 	color: #243944;
 	font-size: 1rem;
 }
-.ccd-search-form__input:focus-visible {
+.ccd-search-form--results .ccd-search-form__input:focus-visible,
+.ccd-search-form--empty .ccd-search-form__input:focus-visible {
 	outline: 3px solid #0288d1;
 	outline-offset: 2px;
 }
@@ -592,14 +718,31 @@ ul.main-menu > li.ccd-nav-search {
 	outline: 3px solid #01579b;
 	outline-offset: 2px;
 }
-.ccd-search-offcanvas {
+.ccd-search-offcanvas,
+.ccd-nav-search--offcanvas {
 	margin: 1rem 1rem 1.25rem;
 	padding-top: 0.75rem;
 	border-top: 1px solid rgba(255, 255, 255, 0.18);
 }
-.ccd-search-offcanvas .ccd-search-form__label,
-.ccd-search-offcanvas .ccd-search-form__input {
-	color: inherit;
+.ccd-nav-search--offcanvas .ccd-nav-search__shell,
+.ccd-nav-search--offcanvas .ccd-nav-search__form {
+	width: 100%;
+	justify-content: flex-end;
+}
+.ccd-nav-search--offcanvas .ccd-nav-search__toggle {
+	color: #ffffff;
+	border-bottom-color: #03a9f4;
+}
+.ccd-nav-search--offcanvas .ccd-nav-search__expand {
+	right: auto;
+	left: 0;
+	max-width: calc(100% - 3rem);
+}
+.ccd-nav-search--offcanvas.is-open .ccd-nav-search__expand {
+	width: calc(100% - 3.25rem);
+}
+.ccd-nav-search--offcanvas .ccd-nav-search__input {
+	color: #243944;
 }
 .ccd-page-chrome .ccd-search-results {
 	max-width: none;
@@ -683,64 +826,137 @@ body.search .content-none,
 body.search-no-results #page-content .post-content-single {
 	display: none !important;
 }
+.ccd-nav-search--mobile {
+	display: none;
+	align-items: center;
+	margin-left: 0.25rem;
+}
 @media (max-width: 767px) {
-	/* No mobile o offcanvas carrega a busca; esconde o item desktop do menu. */
-	#main_menu > .ccd-nav-search {
-		display: none;
+	#main_menu > .ccd-nav-search--desktop {
+		display: none !important;
+	}
+	.ccd-nav-search--mobile {
+		display: flex !important;
+	}
+	.main_menu_col {
+		display: flex !important;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.15rem;
+	}
+	/* Expansão em largura útil do header, sem overflow. */
+	.ccd-nav-search--mobile.is-open .ccd-nav-search__expand {
+		position: fixed;
+		left: 0.75rem;
+		right: 0.75rem;
+		top: 0.65rem;
+		transform: none;
+		width: auto !important;
+		max-width: none;
+		z-index: 10060;
+	}
+	/* Evita cobrir o botão de fechar do offcanvas. */
+	.ccd-nav-search--offcanvas.is-open .ccd-nav-search__expand {
+		position: absolute;
+		left: 0;
+		right: 3rem;
+		top: 50%;
+		transform: translateY(-50%);
+		width: auto !important;
 	}
 }
 @media (min-width: 768px) {
-	.ccd-search-offcanvas {
-		display: none;
+	.ccd-search-offcanvas,
+	.ccd-nav-search--offcanvas,
+	.ccd-nav-search--mobile {
+		display: none !important;
 	}
 }
 CSS;
 
-	wp_register_style( 'ccd-search', false, array(), '1.2.0' );
+	wp_register_style( 'ccd-search', false, array(), '1.3.0' );
 	wp_enqueue_style( 'ccd-search' );
 	wp_add_inline_style( 'ccd-search', $css );
 
 	$js = <<<'JS'
 (function () {
-	function closePanel(btn, panel) {
+	function rootOf(el) {
+		return el.closest('.ccd-nav-search, .ccd-nav-search--offcanvas, .ccd-search-offcanvas') || el.closest('li.ccd-nav-search');
+	}
+	function closeSearch(btn) {
+		var panelId = btn.getAttribute('aria-controls');
+		var panel = panelId ? document.getElementById(panelId) : null;
+		var root = rootOf(btn);
 		btn.setAttribute('aria-expanded', 'false');
-		panel.hidden = true;
-	}
-	function openPanel(btn, panel) {
-		btn.setAttribute('aria-expanded', 'true');
-		panel.hidden = false;
-		var input = panel.querySelector('input[type="search"]');
-		if (input) input.focus();
-	}
-	document.addEventListener('click', function (e) {
-		var toggle = e.target && e.target.closest ? e.target.closest('.ccd-nav-search__toggle') : null;
-		if (toggle) {
-			var panelId = toggle.getAttribute('aria-controls');
-			var panel = panelId ? document.getElementById(panelId) : null;
-			if (!panel) return;
-			var open = toggle.getAttribute('aria-expanded') === 'true';
-			if (open) closePanel(toggle, panel); else openPanel(toggle, panel);
-			return;
+		btn.setAttribute('type', 'button');
+		if (root) root.classList.remove('is-open');
+		if (panel) {
+			window.setTimeout(function () {
+				if (btn.getAttribute('aria-expanded') === 'true') return;
+				panel.hidden = true;
+			}, 220);
 		}
-		document.querySelectorAll('.ccd-nav-search__toggle[aria-expanded="true"]').forEach(function (btn) {
-			var panel = document.getElementById(btn.getAttribute('aria-controls'));
-			if (!panel) return;
-			if (panel.contains(e.target)) return;
-			closePanel(btn, panel);
-		});
-	});
-	document.addEventListener('keydown', function (e) {
-		if (e.key !== 'Escape') return;
-		document.querySelectorAll('.ccd-nav-search__toggle[aria-expanded="true"]').forEach(function (btn) {
-			var panel = document.getElementById(btn.getAttribute('aria-controls'));
-			if (!panel) return;
-			closePanel(btn, panel);
-			btn.focus();
-		});
-	});
+	}
+	function openSearch(btn) {
+		var panelId = btn.getAttribute('aria-controls');
+		var panel = panelId ? document.getElementById(panelId) : null;
+		var root = rootOf(btn);
+		btn.setAttribute('aria-expanded', 'true');
+		btn.setAttribute('type', 'submit');
+		if (panel) {
+			panel.hidden = false;
+			void panel.offsetWidth;
+		}
+		if (root) root.classList.add('is-open');
+		var input = panel ? panel.querySelector('input[type="search"]') : null;
+		if (input) {
+			window.setTimeout(function () { input.focus(); }, 30);
+		}
+	}
+	document.addEventListener(
+		'click',
+		function (e) {
+			var toggle = e.target && e.target.closest ? e.target.closest('.ccd-nav-search__toggle') : null;
+			if (toggle) {
+				var open = toggle.getAttribute('aria-expanded') === 'true';
+				if (open) {
+					/* type=submit: deixa o form enviar; nao fecha aqui. */
+					return;
+				}
+				e.preventDefault();
+				e.stopPropagation();
+				openSearch(toggle);
+				return;
+			}
+			document.querySelectorAll('.ccd-nav-search__toggle[aria-expanded="true"]').forEach(function (btn) {
+				var panel = document.getElementById(btn.getAttribute('aria-controls'));
+				var root = rootOf(btn);
+				if (panel && panel.contains(e.target)) return;
+				if (root && root.contains(e.target)) return;
+				closeSearch(btn);
+			});
+		},
+		false
+	);
+	/* capture: impedir que Esc limpe <input type=search> antes de fechar. */
+	document.addEventListener(
+		'keydown',
+		function (e) {
+			if (e.key !== 'Escape') return;
+			var openBtns = document.querySelectorAll('.ccd-nav-search__toggle[aria-expanded="true"]');
+			if (!openBtns.length) return;
+			e.preventDefault();
+			e.stopPropagation();
+			openBtns.forEach(function (btn) {
+				closeSearch(btn);
+				btn.focus();
+			});
+		},
+		true
+	);
 })();
 JS;
-	wp_register_script( 'ccd-search', false, array(), '1.1.1', true );
+	wp_register_script( 'ccd-search', false, array(), '1.3.0', true );
 	wp_enqueue_script( 'ccd-search' );
 	wp_add_inline_script( 'ccd-search', $js );
 }

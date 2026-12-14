@@ -282,14 +282,19 @@ function ccd_perf_header_nav_critical_css() {
 		. 'font-family:"Open Sans",sans-serif!important;font-size:0.9375rem!important;font-weight:600!important;'
 		. 'letter-spacing:0.02em!important;line-height:1.2!important;white-space:nowrap!important;'
 		. 'font-synthesis:none!important;}'
-		/* Buscar ancorado à direita — independente da largura dos itens de texto. */
-		. '.ccd-nav-search{display:flex;align-items:center;list-style:none;margin-left:auto!important;}'
+		/* Lupa fechada: caixa estável (= item de menu), sem pílula. */
+		. '.ccd-nav-search{display:flex;align-items:center;list-style:none;margin-left:auto!important;padding:0!important;}'
+		. '.ccd-nav-search__shell,.ccd-nav-search__form{display:flex;align-items:center;height:2.75rem;margin:0;}'
 		. '.ccd-nav-search__toggle{display:inline-flex;align-items:center;justify-content:center;'
-		. 'min-width:44px;min-height:44px;padding:0.4rem 0.75rem;box-sizing:border-box;}'
+		. 'box-sizing:border-box;min-width:40px;min-height:40px;height:2.75rem;padding:0 0.85rem;'
+		. 'border:0;border-bottom:3px solid #03a9f4;border-radius:0;background:transparent;color:#243944;}'
+		. '.ccd-nav-search__expand[hidden]{display:none!important;}'
+		. '.ccd-nav-search--mobile{display:none;}'
 		. '@media (max-width:767px){'
 		. '#page-top .navigation-bar,#page-top .navigation-wrapper{min-height:5rem;}'
 		. '#page-top .custom-logo-link img.custom-logo{height:2.75rem;max-height:2.75rem;max-width:9rem;}'
-		. '#main_menu>.ccd-nav-search{display:none;}'
+		. '#main_menu>.ccd-nav-search--desktop{display:none!important;}'
+		. '.ccd-nav-search--mobile{display:flex!important;align-items:center;}'
 		. '}';
 }
 

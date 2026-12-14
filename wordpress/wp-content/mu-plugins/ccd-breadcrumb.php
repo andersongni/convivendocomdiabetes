@@ -15,7 +15,7 @@ function ccd_breadcrumb_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.0.0';
+	$ver = '1.1.4';
 	if ( get_option( 'ccd_breadcrumb_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -75,6 +75,48 @@ function ccd_breadcrumb_primary_category( $post_id ) {
 }
 
 /**
+ * Página de 1º nível do menu principal (ou página raiz sem ancestral).
+ * UX: breadcrumb é redundante com título/menu ativo nesses casos.
+ *
+ * @return bool
+ */
+function ccd_breadcrumb_is_top_level_menu_page() {
+	if ( ! is_page() ) {
+		return false;
+	}
+	$page_id = (int) get_queried_object_id();
+	if ( $page_id <= 0 ) {
+		return false;
+	}
+	if ( get_post_ancestors( $page_id ) !== array() ) {
+		return false;
+	}
+
+	$locations = get_nav_menu_locations();
+	if ( ! is_array( $locations ) || empty( $locations['primary'] ) ) {
+		// Sem menu: ainda omitir páginas raiz (paridade com menu de 1º nível).
+		return true;
+	}
+	$items = wp_get_nav_menu_items( (int) $locations['primary'] );
+	if ( ! is_array( $items ) ) {
+		return true;
+	}
+	foreach ( $items as $item ) {
+		if ( ! $item instanceof WP_Post ) {
+			continue;
+		}
+		$object_id = isset( $item->object_id ) ? (int) $item->object_id : 0;
+		$parent    = isset( $item->menu_item_parent ) ? (int) $item->menu_item_parent : 0;
+		$object    = isset( $item->object ) ? (string) $item->object : '';
+		if ( $object_id === $page_id && $parent === 0 && ( $object === 'page' || $object === 'custom' ) ) {
+			return true;
+		}
+	}
+	// Página raiz que não está no menu: omitir também (título já orienta).
+	return true;
+}
+
+/**
  * Itens da trilha (sem o separador).
  *
  * @return list<array{url:?string,label:string,current:bool}>
@@ -91,28 +133,15 @@ function ccd_breadcrumb_items() {
 		return array();
 	}
 
-	if ( is_search() ) {
-		$items[] = array(
-			'url'     => null,
-			'label'   => 'Resultados da busca',
-			'current' => true,
-		);
-		return $items;
+	// Busca e Blog (1º nível): redundantes com título/menu ativo.
+	if ( is_search() || is_home() ) {
+		return array();
 	}
 
 	if ( is_404() ) {
 		$items[] = array(
 			'url'     => null,
 			'label'   => 'Página não encontrada',
-			'current' => true,
-		);
-		return $items;
-	}
-
-	if ( is_home() ) {
-		$items[] = array(
-			'url'     => null,
-			'label'   => 'Blog',
 			'current' => true,
 		);
 		return $items;
@@ -181,6 +210,9 @@ function ccd_breadcrumb_items() {
 	}
 
 	if ( is_page() ) {
+		if ( ccd_breadcrumb_is_top_level_menu_page() ) {
+			return array();
+		}
 		$post_id   = get_queried_object_id();
 		$ancestors = array_reverse( get_post_ancestors( $post_id ) );
 		foreach ( $ancestors as $ancestor_id ) {
@@ -219,49 +251,120 @@ function ccd_breadcrumb_items() {
 }
 
 /**
+ * HTML do breadcrumb acessível (string; sem echo — seguro em callback de OB).
+ *
+ * @return string
+ */
+function ccd_breadcrumb_markup() {
+	if ( is_front_page() || is_admin() ) {
+		return '';
+	}
+
+	$items = ccd_breadcrumb_items();
+	if ( count( $items ) < 2 ) {
+		return '';
+	}
+
+	$html  = '<nav class="ccd-breadcrumbs" aria-label="Você está aqui">';
+	$html .= '<ol class="ccd-breadcrumbs__list">';
+
+	$last = count( $items ) - 1;
+	foreach ( $items as $i => $item ) {
+		$label = esc_html( $item['label'] );
+		$html .= '<li class="ccd-breadcrumbs__item">';
+		if ( ! empty( $item['current'] ) || $i === $last || empty( $item['url'] ) ) {
+			$html .= '<span class="ccd-breadcrumbs__current" aria-current="page">' . $label . '</span>';
+		} else {
+			$html .= '<a class="ccd-breadcrumbs__link" href="' . esc_url( (string) $item['url'] ) . '">' . $label . '</a>';
+		}
+		$html .= '</li>';
+		if ( $i < $last ) {
+			$html .= '<li class="ccd-breadcrumbs__sep" aria-hidden="true"><span>›</span></li>';
+		}
+	}
+
+	$html .= '</ol>';
+	$html .= '</nav>';
+	return $html;
+}
+
+/**
  * Imprime o breadcrumb acessível.
  *
  * @return void
  */
 function ccd_breadcrumb_render() {
-	if ( is_front_page() || is_admin() ) {
-		return;
-	}
-
-	$items = ccd_breadcrumb_items();
-	if ( count( $items ) < 2 ) {
-		return;
-	}
-
-	echo '<nav class="ccd-breadcrumbs" aria-label="Você está aqui">';
-	echo '<ol class="ccd-breadcrumbs__list">';
-
-	$last = count( $items ) - 1;
-	foreach ( $items as $i => $item ) {
-		$label = esc_html( $item['label'] );
-		echo '<li class="ccd-breadcrumbs__item">';
-		if ( ! empty( $item['current'] ) || $i === $last || empty( $item['url'] ) ) {
-			echo '<span class="ccd-breadcrumbs__current" aria-current="page">' . $label . '</span>';
-		} else {
-			echo '<a class="ccd-breadcrumbs__link" href="' . esc_url( (string) $item['url'] ) . '">' . $label . '</a>';
-		}
-		echo '</li>';
-		if ( $i < $last ) {
-			echo '<li class="ccd-breadcrumbs__sep" aria-hidden="true"><span>›</span></li>';
-		}
-	}
-
-	echo '</ol>';
-	echo '</nav>';
+	echo ccd_breadcrumb_markup();
 }
 
-add_action(
-	'mesmerize_after_inner_page_header_content',
-	static function () {
-		ccd_breadcrumb_render();
-	},
-	8
-);
+/**
+ * Chrome injetado antes de #page-content (breadcrumb + busca).
+ *
+ * @return string
+ */
+function ccd_breadcrumb_chrome_html() {
+	$html = ccd_breadcrumb_markup();
+	if ( function_exists( 'ccd_search_results_chrome_html' ) ) {
+		$html .= ccd_search_results_chrome_html();
+	} elseif ( function_exists( 'ccd_search_results_chrome' ) ) {
+		// Fallback legado (pode usar echo); evita em callback de OB.
+		$html .= '';
+	}
+	return $html;
+}
+
+/**
+ * Injeta breadcrumb (e chrome de busca) antes de #page-content — fora da onda.
+ *
+ * @param string $html HTML da resposta.
+ * @return string
+ */
+function ccd_breadcrumb_inject_before_page_content( $html ) {
+	if ( ! is_string( $html ) || $html === '' || is_admin() ) {
+		return $html;
+	}
+
+	$original = $html;
+	/** @var string $html */
+	$html = apply_filters( 'ccd_breadcrumb_response_html', $html );
+	if ( ! is_string( $html ) || $html === '' ) {
+		$html = $original;
+	}
+
+	// Sem ob_start aninhado no callback de OB (Apache/PHP 8.3 → body vazio).
+	$chrome = ccd_breadcrumb_chrome_html();
+	if ( $chrome === '' ) {
+		return $html;
+	}
+
+	// Tema Mesmerize: <main id="page-content"> (não <div>).
+	if ( preg_match( '/<[a-z0-9]+\b[^>]*\bid=["\']page-content["\'][^>]*>/i', $html, $m, PREG_OFFSET_CAPTURE ) ) {
+		$pos = (int) $m[0][1];
+		return substr( $html, 0, $pos )
+			. '<div class="ccd-page-chrome">' . $chrome . '</div>'
+			. substr( $html, $pos );
+	}
+
+	return $html;
+}
+
+/**
+ * Buffer da resposta para colocar o chrome fora do header/onda.
+ *
+ * @return void
+ */
+function ccd_breadcrumb_start_response_buffer() {
+	if ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_ajax() || wp_doing_cron() ) {
+		return;
+	}
+	if ( is_front_page() ) {
+		return;
+	}
+	ob_start( 'ccd_breadcrumb_inject_before_page_content' );
+}
+// Prioridade > page-cache/perf (0): este OB fica interno, faz flush antes e o
+// cache HTML grava a página já com breadcrumb/chrome (senão o 2º hit perde o chrome).
+add_action( 'template_redirect', 'ccd_breadcrumb_start_response_buffer', 2 );
 
 add_action(
 	'wp_enqueue_scripts',
@@ -270,19 +373,32 @@ add_action(
 			return;
 		}
 		$css = <<<'CSS'
-.ccd-breadcrumbs {
+.ccd-page-chrome {
 	max-width: 1100px;
-	margin: 0.35rem auto 0.85rem;
+	margin: 1rem auto 0.25rem;
 	padding: 0 1.25rem;
-	font-size: 0.95rem;
-	line-height: 1.45;
-	color: #3a4a54;
+	box-sizing: border-box;
+	position: relative;
+	z-index: 2;
+}
+.ccd-breadcrumbs {
+	display: inline-flex;
+	max-width: 100%;
+	margin: 0 0 0.85rem;
+	padding: 0.35rem 0.75rem;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.96);
+	border: 1px solid rgba(15, 42, 56, 0.12);
+	box-shadow: 0 1px 3px rgba(15, 36, 51, 0.08);
+	font-size: 0.875rem; /* 14px */
+	line-height: 1.4;
+	color: #243944;
 }
 .ccd-breadcrumbs__list {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.35rem 0.4rem;
+	gap: 0.2rem 0.35rem;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -295,15 +411,16 @@ add_action(
 .ccd-breadcrumbs__sep {
 	margin: 0;
 	padding: 0 0.1rem;
-	color: #6a7a84;
+	color: #5a6b76;
 	user-select: none;
 }
 .ccd-breadcrumbs__link {
 	display: inline-flex;
 	align-items: center;
-	min-height: 44px;
-	padding: 0.35rem 0.15rem;
+	min-height: 40px;
+	padding: 0.25rem 0.2rem;
 	color: #01579b;
+	font-size: 0.875rem;
 	font-weight: 600;
 	text-decoration: underline;
 	text-underline-offset: 2px;
@@ -318,15 +435,33 @@ add_action(
 	border-radius: 2px;
 }
 .ccd-breadcrumbs__current {
-	display: inline-block;
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
 	max-width: 100%;
-	padding: 0.35rem 0.15rem;
-	color: #243944;
+	padding: 0.25rem 0.2rem;
+	color: #1f2a33;
+	font-size: 0.875rem;
 	font-weight: 700;
 	overflow-wrap: anywhere;
 }
+@media (max-width: 767px) {
+	.ccd-page-chrome {
+		padding: 0 1rem;
+		margin-top: 0.5rem;
+	}
+	.ccd-breadcrumbs {
+		display: flex;
+		width: 100%;
+		border-radius: 12px;
+		padding: 0.25rem 0.65rem;
+	}
+	.ccd-breadcrumbs__list {
+		width: 100%;
+	}
+}
 CSS;
-		wp_register_style( 'ccd-breadcrumb', false, array(), '1.0.0' );
+		wp_register_style( 'ccd-breadcrumb', false, array(), '1.1.4' );
 		wp_enqueue_style( 'ccd-breadcrumb' );
 		wp_add_inline_style( 'ccd-breadcrumb', $css );
 	},

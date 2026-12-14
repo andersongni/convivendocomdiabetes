@@ -88,8 +88,14 @@ test.describe('UX resíduos 14/12', () => {
 
   test('respiro pós-onda dentro da meta desktop', async ({ page }) => {
     await page.setViewportSize({ width: 1365, height: 900 });
-    await page.goto('/sobre/?ccdnocache=ux1', { waitUntil: 'domcontentloaded' });
-    const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#page-content')!).paddingTop));
+    // /contato/ e /clipping/ existem no seed de CI; /sobre/ pode faltar no install fresco.
+    const res = await page.goto('/contato/?ccdnocache=ux1', { waitUntil: 'domcontentloaded' });
+    expect(res?.ok()).toBeTruthy();
+    await expect(page.locator('#page-content')).toBeVisible();
+    const pad = await page.evaluate(() => {
+      const el = document.querySelector('#page-content');
+      return el ? parseFloat(getComputedStyle(el).paddingTop) : NaN;
+    });
     expect(pad).toBeGreaterThanOrEqual(48);
     expect(pad).toBeLessThanOrEqual(72);
   });

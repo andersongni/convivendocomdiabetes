@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.1.1';
+		$ver = '2.2.2';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -733,6 +733,7 @@ body.single-post .post-navigation {
 	position: relative !important;
 	isolation: isolate;
 	box-sizing: border-box !important;
+	overflow: hidden !important; /* contém véu/blur — evita overflow horizontal mobile */
 	/* ~800px: mediana produção desktop 1365×900 (~796px). */
 	min-height: 50rem !important;
 	background-color: #0f2433 !important;
@@ -748,14 +749,14 @@ body.single-post .post-navigation {
 	inset: 0 !important;
 	z-index: 1 !important;
 	pointer-events: none !important;
-	/* Scrim só na faixa do texto (direita); foto à esquerda permanece acolhedora. */
+	/* Véu suave à direita — sem plaquinhas; foto à esquerda permanece acolhedora. */
 	background:
 		linear-gradient(
 			90deg,
-			rgba(8, 28, 42, 0.05) 0%,
-			rgba(8, 28, 42, 0.12) 36%,
-			rgba(8, 28, 42, 0.48) 58%,
-			rgba(8, 28, 42, 0.62) 100%
+			rgba(8, 28, 42, 0) 0%,
+			rgba(8, 28, 42, 0.06) 38%,
+			rgba(8, 28, 42, 0.34) 62%,
+			rgba(8, 28, 42, 0.52) 100%
 		) !important;
 }
 .header-homepage .header-description,
@@ -764,6 +765,28 @@ body.single-post .post-navigation {
 .header-homepage .align-holder {
 	position: relative !important;
 	z-index: 2 !important;
+}
+/* Halo difuso atrás do bloco de texto (bordas sem caixa; sem sair do hero). */
+.header-homepage .align-holder.right::before {
+	content: "" !important;
+	display: block !important;
+	position: absolute !important;
+	z-index: -1 !important;
+	pointer-events: none !important;
+	top: -0.75rem !important;
+	right: 0 !important;
+	bottom: -0.75rem !important;
+	left: 0 !important;
+	border-radius: 1.5rem !important;
+	background:
+		radial-gradient(
+			ellipse 90% 75% at 70% 45%,
+			rgba(8, 28, 42, 0.55) 0%,
+			rgba(8, 28, 42, 0.26) 48%,
+			rgba(8, 28, 42, 0) 74%
+		) !important;
+	filter: blur(14px);
+	opacity: 0.95;
 }
 .header-homepage .header-description {
 	display: block !important;
@@ -795,10 +818,10 @@ body.single-post .post-navigation {
 .header-homepage .align-holder.right .hero-title,
 .header-homepage .align-holder.right .header-subtitle,
 .header-homepage .align-holder.right h1.h1-h {
-	/* Painel localizado atrás do texto (AA) sem plaquinha flutuante. */
-	padding: 0.4rem 0.85rem !important;
-	border-radius: 0.35rem;
-	background: rgba(8, 28, 42, 0.55) !important;
+	/* Sem caixas: contraste via véu + stroke/sombra. */
+	padding: 0.15rem 0.25rem !important;
+	border-radius: 0 !important;
+	background: none !important;
 	box-decoration-break: clone;
 	-webkit-box-decoration-break: clone;
 }
@@ -815,7 +838,7 @@ body.single-post .post-navigation {
 	font-weight: 700 !important;
 	line-height: 1.14 !important;
 	letter-spacing: 0.9px;
-	-webkit-text-stroke: 1.35px #0a141c;
+	-webkit-text-stroke: 1.45px #0a141c;
 	text-shadow:
 		1px 0 0 #0a141c,
 		-1px 0 0 #0a141c,
@@ -823,7 +846,8 @@ body.single-post .post-navigation {
 		0 -1px 0 #0a141c,
 		1px 1px 0 #0a141c,
 		-1px -1px 0 #0a141c,
-		0 2px 8px rgba(0, 0, 0, 0.4);
+		0 2px 10px rgba(0, 0, 0, 0.55),
+		0 0 24px rgba(8, 28, 42, 0.45);
 }
 .header-homepage .header-subtitle {
 	display: inline-block !important;
@@ -835,13 +859,14 @@ body.single-post .post-navigation {
 	font-size: 1.3rem !important;
 	font-weight: 700 !important;
 	line-height: 1.35 !important;
-	-webkit-text-stroke: 1px #0a141c;
+	-webkit-text-stroke: 1.1px #0a141c;
 	text-shadow:
 		1px 0 0 #0a141c,
 		-1px 0 0 #0a141c,
 		0 1px 0 #0a141c,
 		0 -1px 0 #0a141c,
-		0 2px 6px rgba(0, 0, 0, 0.35);
+		0 2px 8px rgba(0, 0, 0, 0.5),
+		0 0 18px rgba(8, 28, 42, 0.4);
 }
 .header-homepage .align-holder:not(.right) .hero-title,
 .header-homepage .align-holder:not(.right) h1.h1-h {
@@ -878,12 +903,26 @@ body.single-post .post-navigation {
 		margin-left: 0 !important;
 		margin-right: auto !important;
 	}
+	.header-homepage .align-holder.right::before {
+		top: -0.75rem !important;
+		right: -0.5rem !important;
+		bottom: -0.75rem !important;
+		left: -0.75rem !important;
+		background:
+			radial-gradient(
+				ellipse 95% 75% at 40% 55%,
+				rgba(8, 28, 42, 0.62) 0%,
+				rgba(8, 28, 42, 0.3) 48%,
+				rgba(8, 28, 42, 0) 74%
+			) !important;
+		filter: blur(16px);
+	}
 	.header-homepage .align-holder.right .hero-title,
 	.header-homepage .align-holder.right .header-subtitle,
 	.header-homepage .align-holder.right h1.h1-h {
 		margin-left: 0 !important;
 		margin-right: auto !important;
-		background: rgba(8, 28, 42, 0.6) !important;
+		background: none !important;
 	}
 	.header-homepage .hero-title,
 	.header-homepage h1.h1-h {
@@ -916,6 +955,139 @@ body.single-post .post-navigation {
 	font-weight: 600 !important;
 	color: var(--ccd-a11y-link) !important;
 }
+
+/*
+ * Respiro pós-onda → conteúdo (internas): ~48–64px desktop, ~32–40px mobile.
+ * Breadcrumb permanece fora da onda (ccd-page-chrome).
+ */
+body:not(.home):not(.mesmerize-front-page) #page-content,
+body:not(.home):not(.mesmerize-front-page) #page-content.page-content,
+body:not(.home):not(.mesmerize-front-page) #page-content.content {
+	padding-top: 3.25rem !important; /* 52px — meta 48–64px */
+	margin-top: 0 !important;
+}
+body:not(.home):not(.mesmerize-front-page) .ccd-page-chrome {
+	margin-top: 0.85rem !important;
+	margin-bottom: 0.65rem !important;
+}
+@media (max-width: 767px) {
+	body:not(.home):not(.mesmerize-front-page) #page-content,
+	body:not(.home):not(.mesmerize-front-page) #page-content.page-content,
+	body:not(.home):not(.mesmerize-front-page) #page-content.content {
+		padding-top: 2.25rem !important; /* 36px — meta 32–40px */
+	}
+	body:not(.home):not(.mesmerize-front-page) .ccd-page-chrome {
+		margin-top: 0.55rem !important;
+		margin-bottom: 0.45rem !important;
+	}
+}
+
+/*
+ * Cards de listagem (blog / categoria / busca): estrutura uniforme.
+ * Placeholder de marca quando não há thumb; resumo com altura controlada;
+ * “Leia mais” sempre visível (PHP garante o markup).
+ */
+.blog-post.card,
+.post-list .blog-post,
+.search .blog-post.card,
+.archive .blog-post.card,
+.blog .blog-post.card {
+	display: flex !important;
+	flex-direction: column !important;
+	height: 100%;
+}
+.blog-post.card .post-thumb-container,
+.post-list .blog-post .post-thumb-container,
+.search .blog-post.card .post-thumb-container,
+.archive .blog-post.card .post-thumb-container,
+.blog .blog-post.card .post-thumb-container {
+	display: block !important;
+	position: relative !important;
+	width: 100% !important;
+	aspect-ratio: 16 / 10 !important;
+	overflow: hidden !important;
+	background: #e8f4fb !important;
+	border-radius: 0.5rem 0.5rem 0 0;
+}
+.blog-post.card .post-thumb-container img,
+.post-list .blog-post .post-thumb-container img {
+	display: block !important;
+	width: 100% !important;
+	height: 100% !important;
+	object-fit: cover !important;
+	object-position: center !important;
+}
+.blog-post.card .mesmerize-post-list-item-thumb-placeholder,
+.blog-post.card .post-thumb-container svg.mesmerize-post-list-item-thumb-placeholder,
+.search .mesmerize-post-list-item-thumb-placeholder,
+.archive .mesmerize-post-list-item-thumb-placeholder,
+.blog .mesmerize-post-list-item-thumb-placeholder {
+	display: block !important;
+	width: 100% !important;
+	height: 100% !important;
+	min-height: 0 !important;
+	background: linear-gradient(145deg, #e3f2fd 0%, #bbdefb 55%, #90caf9 100%) !important;
+	color: #0277bd !important;
+}
+.blog-post.card .post-content,
+.search .blog-post.card .post-content,
+.archive .blog-post.card .post-content,
+.blog .blog-post.card .post-content {
+	display: flex !important;
+	flex-direction: column !important;
+	flex: 1 1 auto !important;
+	padding: 1rem 1.1rem 1.15rem !important;
+}
+.blog-post.card .post-excerpt,
+.search .blog-post.card .post-excerpt,
+.archive .blog-post.card .post-excerpt,
+.blog .blog-post.card .post-excerpt {
+	display: flex !important;
+	flex-direction: column !important;
+	margin: 0 0 0.35rem !important;
+	flex: 1 1 auto !important;
+	overflow: visible !important;
+}
+.blog-post.card .post-excerpt .ccd-excerpt-text,
+.search .blog-post.card .post-excerpt .ccd-excerpt-text,
+.archive .blog-post.card .post-excerpt .ccd-excerpt-text,
+.blog .blog-post.card .post-excerpt .ccd-excerpt-text {
+	display: -webkit-box !important;
+	-webkit-box-orient: vertical !important;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden !important;
+	max-height: 4.8em !important;
+}
+.blog-post.card .read-more,
+.search .blog-post.card .read-more,
+.archive .blog-post.card .read-more,
+.blog .blog-post.card .read-more,
+.blog-post.card .ccd-read-more,
+.search .blog-post.card .ccd-read-more {
+	display: inline-flex !important;
+	align-items: center !important;
+	margin-top: auto !important;
+	padding-top: 0.55rem !important;
+	min-height: 40px !important;
+	font-weight: 700 !important;
+	color: var(--ccd-a11y-link) !important;
+	text-decoration: none !important;
+}
+.blog-post.card .read-more:hover,
+.blog-post.card .read-more:focus-visible,
+.blog-post.card .ccd-read-more:hover,
+.blog-post.card .ccd-read-more:focus-visible {
+	color: var(--ccd-a11y-link-hover) !important;
+	text-decoration: underline !important;
+}
+@media (max-width: 767px) {
+	.blog-post.card,
+	.post-list .blog-post {
+		max-width: 100% !important;
+	}
+}
+
 /*
  * Overscroll (Chromium/Edge): a cor do root pinta o topo;
  * a sombra do rodape estende a cor escura para baixo da pagina.
@@ -1313,7 +1485,7 @@ a:has(> img[src*="Sobre-mim-4"])::after {
 CSS;
 
 		// Fontes self-host via ccd-perf (ccd-fonts). Sem Google Fonts.
-		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.0.1' );
+		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.2.2' );
 		wp_enqueue_style( 'ccd-a11y' );
 		wp_add_inline_style( 'ccd-a11y', $css );
 

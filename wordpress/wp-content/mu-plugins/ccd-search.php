@@ -388,6 +388,23 @@ function ccd_search_post_class( $classes ) {
 add_filter( 'post_class', 'ccd_search_post_class' );
 
 /**
+ * Markup do link “Leia mais” com nome acessível (destino).
+ *
+ * @param string $url   Permalink.
+ * @param string $title Título do post/página.
+ * @return string
+ */
+function ccd_search_read_more_link( $url, $title = '' ) {
+	$url = is_string( $url ) ? $url : '';
+	if ( $url === '' ) {
+		return '';
+	}
+	$title = is_string( $title ) ? trim( wp_strip_all_tags( $title ) ) : '';
+	$label = $title !== '' ? 'Leia mais: ' . $title : 'Leia mais';
+	return '<a class="read-more ccd-read-more" href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '">Leia mais</a>';
+}
+
+/**
  * Garante “Leia mais” em pt-BR nos excerpts da busca/listagens.
  *
  * @param string $more More link.
@@ -398,9 +415,61 @@ function ccd_search_excerpt_more( $more ) {
 	if ( ! is_string( $url ) || $url === '' ) {
 		return $more;
 	}
-	return '&hellip; <a class="read-more" href="' . esc_url( $url ) . '">Leia mais</a>';
+	return '&hellip; ' . ccd_search_read_more_link( $url, get_the_title() );
 }
 add_filter( 'excerpt_more', 'ccd_search_excerpt_more', 30 );
+
+/**
+ * Sempre anexa “Leia mais” em listagens (excerpt manual curto não chama excerpt_more).
+ *
+ * @param string $excerpt Excerpt HTML.
+ * @return string
+ */
+function ccd_search_ensure_excerpt_read_more( $excerpt ) {
+	if ( is_admin() || is_singular() || ! is_string( $excerpt ) ) {
+		return $excerpt;
+	}
+	if ( ! ( is_home() || is_front_page() || is_archive() || is_search() || is_category() || is_tag() || is_author() ) ) {
+		return $excerpt;
+	}
+	if ( preg_match( '/class=["\'][^"\']*\bread-more\b/i', $excerpt ) ) {
+		return $excerpt;
+	}
+	$url  = get_permalink();
+	$link = ccd_search_read_more_link( is_string( $url ) ? $url : '', get_the_title() );
+	if ( $link === '' ) {
+		return $excerpt;
+	}
+	$trimmed = rtrim( $excerpt );
+	$sep     = $trimmed === '' ? '' : ( preg_match( '/(&hellip;|…|\.\.\.)\s*$/u', $trimmed ) ? ' ' : ' &hellip; ' );
+	return $trimmed . $sep . $link;
+}
+add_filter( 'get_the_excerpt', 'ccd_search_ensure_excerpt_read_more', 40 );
+
+/**
+ * Separa texto e “Leia mais” para line-clamp não esconder o link.
+ *
+ * @param string $excerpt Excerpt HTML já filtrado.
+ * @return string
+ */
+function ccd_search_wrap_excerpt_read_more( $excerpt ) {
+	if ( is_admin() || is_singular() || ! is_string( $excerpt ) || $excerpt === '' ) {
+		return $excerpt;
+	}
+	if ( ! ( is_home() || is_front_page() || is_archive() || is_search() || is_category() || is_tag() || is_author() ) ) {
+		return $excerpt;
+	}
+	if ( ! preg_match( '/^(.*)(<a\b[^>]*\b(?:read-more|ccd-read-more)\b[^>]*>.*?<\/a>)\s*$/is', $excerpt, $m ) ) {
+		return $excerpt;
+	}
+	$text = rtrim( $m[1] );
+	$link = $m[2];
+	if ( $text === '' ) {
+		return $link;
+	}
+	return '<span class="ccd-excerpt-text">' . $text . '</span> ' . $link;
+}
+add_filter( 'the_excerpt', 'ccd_search_wrap_excerpt_read_more', 50 );
 
 /**
  * Paginação de busca: rótulo acessível em português.
@@ -624,7 +693,7 @@ body.search-no-results #page-content .post-content-single {
 }
 CSS;
 
-	wp_register_style( 'ccd-search', false, array(), '1.1.1' );
+	wp_register_style( 'ccd-search', false, array(), '1.2.0' );
 	wp_enqueue_style( 'ccd-search' );
 	wp_add_inline_style( 'ccd-search', $css );
 

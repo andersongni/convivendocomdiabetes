@@ -297,6 +297,16 @@ if (!function_exists('is_tag')) {
 		return !empty($GLOBALS['ccd_test']['is_tag']);
 	}
 }
+if (!function_exists('is_archive')) {
+	function is_archive() {
+		return !empty($GLOBALS['ccd_test']['is_archive']);
+	}
+}
+if (!function_exists('is_author')) {
+	function is_author() {
+		return !empty($GLOBALS['ccd_test']['is_author']);
+	}
+}
 if (!function_exists('is_page')) {
 	function is_page() {
 		return !empty($GLOBALS['ccd_test']['is_page']);
@@ -666,6 +676,9 @@ if (!function_exists('get_permalink')) {
 		if ($post instanceof WP_Post) {
 			return 'https://example.test/' . $post->post_name . '/';
 		}
+		if (!empty($GLOBALS['ccd_test']['permalink']) && is_string($GLOBALS['ccd_test']['permalink'])) {
+			return $GLOBALS['ccd_test']['permalink'];
+		}
 		return 'https://example.test/';
 	}
 }
@@ -673,6 +686,9 @@ if (!function_exists('get_the_title')) {
 	function get_the_title($post = 0) {
 		if ($post instanceof WP_Post) {
 			return (string) $post->post_title;
+		}
+		if (isset($GLOBALS['ccd_test']['post_title'])) {
+			return (string) $GLOBALS['ccd_test']['post_title'];
 		}
 		return '';
 	}

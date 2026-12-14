@@ -64,4 +64,36 @@ final class SearchFormTest extends TestCase {
 		$html                             = '<div>Nothing Found</div>';
 		$this->assertSame( $html, ccd_search_strip_theme_none_html( $html ) );
 	}
+
+	public function test_read_more_link_has_accessible_name(): void {
+		$html = ccd_search_read_more_link( 'https://example.test/post/', 'Glicemia em jejum' );
+		$this->assertStringContainsString( 'class="read-more ccd-read-more"', $html );
+		$this->assertStringContainsString( 'aria-label="Leia mais: Glicemia em jejum"', $html );
+		$this->assertStringContainsString( '>Leia mais</a>', $html );
+		$this->assertSame( '', ccd_search_read_more_link( '', 'x' ) );
+	}
+
+	public function test_ensure_excerpt_always_appends_read_more_on_search(): void {
+		$GLOBALS['ccd_test']['is_search']   = true;
+		$GLOBALS['ccd_test']['is_singular'] = false;
+		$GLOBALS['ccd_test']['permalink']   = 'https://example.test/glicemia/';
+		$GLOBALS['ccd_test']['post_title']  = 'Glicemia';
+
+		$out = ccd_search_ensure_excerpt_read_more( 'Resumo curto sem link.' );
+
+		$this->assertStringContainsString( 'Resumo curto sem link.', $out );
+		$this->assertStringContainsString( 'read-more', $out );
+		$this->assertStringContainsString( 'Leia mais: Glicemia', $out );
+
+		$again = ccd_search_ensure_excerpt_read_more( $out );
+		$this->assertSame( 1, substr_count( $again, 'ccd-read-more' ) );
+	}
+
+	public function test_wrap_excerpt_separates_read_more_from_text(): void {
+		$GLOBALS['ccd_test']['is_search'] = true;
+		$html                             = 'Texto do card. <a class="read-more ccd-read-more" href="/x/" aria-label="Leia mais: X">Leia mais</a>';
+		$out                              = ccd_search_wrap_excerpt_read_more( $html );
+		$this->assertStringContainsString( '<span class="ccd-excerpt-text">Texto do card.</span>', $out );
+		$this->assertStringContainsString( 'class="read-more ccd-read-more"', $out );
+	}
 }

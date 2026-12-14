@@ -201,7 +201,7 @@ final class CorePureClassesTest extends TestCase {
 			array( '', 'ccd-staging.example' ),
 			array(
 				'RAILWAY_PUBLIC_DOMAIN' => 'https://old.up.railway.app/path',
-				'RAILWAY_STATIC_URL'    => '',
+				'RAILWAY_STATIC_URL'    => 'https://', // host vazio após normalizar
 				'RAILWAY_SERVICE_CONVIVENDOCOMDIABETES_URL' => false,
 			)
 		);
@@ -233,6 +233,11 @@ final class CorePureClassesTest extends TestCase {
 		// rewrite: base vazio devolve texto (mata || → &&).
 		$this->assertSame( 'keep', EnvUrlRewrite::rewrite( 'keep', '', array() ) );
 		$this->assertSame( '', EnvUrlRewrite::rewrite( '', 'https://x.example', array() ) );
+		// Com hosts de origem, base vazia NÃO pode reescrever (mata || → &&).
+		$this->assertSame(
+			'http://evil.example/x',
+			EnvUrlRewrite::rewrite( 'http://evil.example/x', '', array( 'evil.example' ) )
+		);
 
 		// http base não deve “upgradar” hosts estranhos; localhost em texto com base http://app.test.
 		$no_upgrade = EnvUrlRewrite::rewrite(
@@ -241,6 +246,14 @@ final class CorePureClassesTest extends TestCase {
 			array()
 		);
 		$this->assertStringContainsString( 'http://cdn.example/a', $no_upgrade );
+
+		// Base "https://" (host vazio): não pode upgradar http:// genérico (mata && → ||).
+		$https_empty_host = EnvUrlRewrite::rewrite(
+			'See http://cdn.example/a',
+			'https://',
+			array()
+		);
+		$this->assertStringContainsString( 'http://cdn.example/a', $https_empty_host );
 
 		// Downgrade localhost só em base http local.
 		$down_127 = EnvUrlRewrite::rewrite(

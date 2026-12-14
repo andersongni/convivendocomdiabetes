@@ -58,9 +58,15 @@ final class EnvUrlRewrite {
 			$raw  = preg_replace( '#^https?://#i', '', $raw );
 			$raw  = strtolower( rtrim( (string) $raw, '/' ) );
 			$host = preg_replace( '#/.*$#', '', $raw );
-			if ( is_string( $host ) && $host !== '' ) {
-				$hosts[] = $host;
+			// Ramos separados: evita mutante LogicalAnd equivalente (vazio
+			// seria filtrado depois em $host === '' no loop de saída).
+			if ( ! is_string( $host ) ) {
+				continue;
 			}
+			if ( $host === '' ) {
+				continue;
+			}
+			$hosts[] = $host;
 		}
 		$base_host = strtolower( (string) parse_url( $base, PHP_URL_HOST ) );
 		$out       = array();

@@ -118,9 +118,6 @@ function ccd_portfolio_markup() {
 	ob_start();
 	?>
 <div class="ccd-pf">
-	<span class="ccd-pf__deco ccd-pf__deco--pink" aria-hidden="true"></span>
-	<span class="ccd-pf__deco ccd-pf__deco--teal" aria-hidden="true"></span>
-
 	<header class="ccd-pf__intro">
 		<p class="ccd-pf__eyebrow">Convivendo com Diabetes</p>
 		<h2 class="ccd-pf__headline">Histórias que inspiram.<br>Conteúdos que transformam.</h2>
@@ -259,11 +256,10 @@ add_action(
 <style id="ccd-portfolio-css">
 body.ccd-portfolio{overflow-x:clip}
 body.ccd-portfolio .page-content{position:relative;overflow-x:clip}
-.ccd-pf{--pf-ink:#12303f;--pf-muted:#566a76;--pf-pink:#c81e5b;--pf-pink-soft:#ec6a9b;--pf-radius:18px;position:relative;isolation:isolate;padding:2.5rem 0 3rem;color:var(--pf-ink)}
+.ccd-pf{--pf-ink:#12303f;--pf-muted:#566a76;--pf-pink:#c81e5b;--pf-pink-soft:#ec6a9b;--pf-radius:18px;position:relative;isolation:isolate;padding:2.5rem 0 3rem;color:var(--pf-ink);overflow:clip}
 .ccd-pf *,.ccd-pf *::before,.ccd-pf *::after{box-sizing:border-box}
-.ccd-pf__deco{position:absolute;z-index:-1;border-radius:50%;pointer-events:none}
-.ccd-pf__deco--pink{width:clamp(220px,34vw,380px);aspect-ratio:1;top:-5rem;right:-9rem;background:rgba(236,106,155,.16)}
-.ccd-pf__deco--teal{width:clamp(200px,30vw,340px);aspect-ratio:1;top:46%;left:-12rem;background:rgba(45,190,178,.12)}
+/* Círculos decorativos vazios removidos (pareciam imagem quebrada no staging). */
+.ccd-pf__deco{display:none!important}
 .ccd-pf .ccd-pf__eyebrow{margin:0 0 .6rem;font-size:.75rem!important;font-weight:700!important;letter-spacing:.2em;text-transform:uppercase;color:var(--pf-pink)!important;text-align:left}
 .ccd-pf__headline,.ccd-pf__title{margin:0;font-weight:800;line-height:1.15;color:var(--pf-ink);text-align:left}
 .ccd-pf__headline{font-size:clamp(1.9rem,4.4vw,2.75rem)}

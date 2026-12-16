@@ -348,7 +348,7 @@ add_action(
 	font-weight: 700;
 }
 .ccd-contact__email-address {
-	color: var(--ccd-c-blue);
+	color: var(--ccd-c-blue-deep); /* AA texto 1rem: #2196f3 dava 3,0:1 */
 	font-weight: 600;
 	font-size: 1rem;
 	text-decoration: underline;
@@ -646,7 +646,7 @@ add_action(
 	right: 0.9rem;
 	bottom: 0.65rem;
 	margin: 0;
-	color: #8aa0ad;
+	color: #5a6b76; /* AA: #8aa0ad dava 2,7:1 */
 	font-size: 0.75rem;
 	line-height: 1;
 	z-index: 4;
@@ -672,7 +672,7 @@ add_action(
 	padding: 0.95rem 1.2rem !important;
 	border: 0 !important;
 	border-radius: 14px !important;
-	background: var(--ccd-c-blue) !important;
+	background: var(--ccd-c-blue-deep) !important; /* AA texto branco: #2196f3 dava 3,0:1 */
 	color: #fff !important;
 	font-size: 1rem !important;
 	font-weight: 700 !important;
@@ -686,7 +686,7 @@ add_action(
 	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m22 2-7 20-4-9-9-4z'/%3E%3Cpath d='M22 2 11 13'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .ccd-contact div.wpforms-container-full#wpforms-2765 button.wpforms-submit:hover {
-	background: var(--ccd-c-blue-deep) !important;
+	background: #0d47a1 !important;
 }
 .ccd-contact div.wpforms-container-full#wpforms-2765 .wpforms-error,
 .ccd-contact div.wpforms-container-full#wpforms-2765 label.wpforms-error {

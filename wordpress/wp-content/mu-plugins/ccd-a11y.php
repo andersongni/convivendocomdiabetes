@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.2.4';
+		$ver = '2.2.6';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -1210,6 +1210,16 @@ div.wpforms-container-full#wpforms-2765 button.wpforms-submit {
 	font-weight: 600 !important;
 }
 
+/* Data nos cards de listagem: texto pequeno muted do tema nao atingia 4,5:1. */
+.post-list .post-meta .date,
+.post-meta.small.muted .date {
+	color: #4a5c66 !important;
+}
+.post-list .post-meta.muted,
+.post-meta.small.muted {
+	opacity: 1 !important; /* .muted do tema usa opacity .55 e derruba o contraste */
+}
+
 /* Foco visivel (teclado) */
 :focus-visible {
 	outline: 3px solid var(--ccd-a11y-focus) !important;
@@ -1500,11 +1510,11 @@ a:has(> img[src*="Sobre-mim-4"])::after {
 CSS;
 
 		// Fontes self-host via ccd-perf (ccd-fonts). Sem Google Fonts.
-		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.2.3' );
+		wp_register_style( 'ccd-a11y', false, array( 'ccd-fonts' ), '2.2.5' );
 		wp_enqueue_style( 'ccd-a11y' );
 		wp_add_inline_style( 'ccd-a11y', $css );
 
-		wp_register_script( 'ccd-a11y', false, array(), '1.9.0', true );
+		wp_register_script( 'ccd-a11y', false, array(), '1.9.1', true );
 		wp_enqueue_script( 'ccd-a11y' );
 		wp_add_inline_script(
 			'ccd-a11y',
@@ -1545,6 +1555,15 @@ CSS;
 		a.classList.add('ccd-btn-sobre-mim');
 		a.setAttribute('href', sobreUrl);
 		a.textContent = 'Sobre mim';
+	});
+
+	/* Hamburger do tema (<a href="#"><i class="fa-bars"></i></a>) sem nome acessivel: rotulo de interface. */
+	document.querySelectorAll('a[data-component="offcanvas"][data-target]').forEach(function (a) {
+		if ((a.textContent || '').trim() !== '' || a.hasAttribute('aria-label') || a.hasAttribute('aria-labelledby')) return;
+		a.setAttribute('role', 'button');
+		a.setAttribute('aria-label', 'Abrir menu');
+		var target = (a.getAttribute('data-target') || '').replace(/^#/, '');
+		if (target) a.setAttribute('aria-controls', target);
 	});
 })();
 JS

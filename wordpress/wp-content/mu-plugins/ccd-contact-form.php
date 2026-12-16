@@ -553,6 +553,15 @@ add_action(
 	height: 18px !important;
 	display: block !important;
 }
+/*
+ * O reset do WPForms (".wpforms-form * { width:auto; height:auto }") zera a geometria CSS de <rect>
+ * (SVG2: width/height CSS vencem os atributos). Sem isto o envelope perde a caixa e sobra só a
+ * "aba" em V, que parece um chevron de dropdown. Dimensões = atributos do <rect> do ícone de e-mail.
+ */
+.ccd-contact .ccd-field-icon svg rect {
+	width: 18px !important;
+	height: 14px !important;
+}
 .ccd-contact .wpforms-field-textarea .ccd-field-icon {
 	top: 1rem !important;
 	transform: none !important;

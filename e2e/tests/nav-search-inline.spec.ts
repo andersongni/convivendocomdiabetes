@@ -154,6 +154,73 @@ test.describe('Buscar lupa inline', () => {
     ]);
   });
 
+  // Baseline produção (medido em docs/baseline): logo 210×70, header 102, lupa na borda direita do container.
+  for (const width of [1912, 1440, 1280, 1024]) {
+    test(`fechado ${width}px: logo/altura = produção e lupa na borda direita`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/?ccdnocache=closed${width}`, { waitUntil: 'networkidle' });
+      await dismissNoptin(page);
+      const m = await headerMetrics(page);
+      // Produção: logo 70px de altura (não 59px) — sem lock que encolha.
+      expect(Math.abs((m.logo?.h || 0) - 70)).toBeLessThanOrEqual(2);
+      expect(m.logo?.w || 0).toBeGreaterThan(190);
+      expect(Math.abs((m.toggle?.right || 0) - (m.nav?.right || -99))).toBeLessThanOrEqual(2);
+      const border = await page
+        .locator('#main_menu .ccd-nav-search__toggle')
+        .evaluate((el) => getComputedStyle(el).borderBottomColor);
+      expect(border === 'rgba(0, 0, 0, 0)' || border === 'transparent').toBeTruthy();
+      // Lupa fora do <li> de página atual.
+      const inCurrent = await page.evaluate(
+        () => !!document.querySelector('.current-menu-item .ccd-nav-search, .current_page_item .ccd-nav-search')
+      );
+      expect(inCurrent).toBe(false);
+    });
+  }
+
+  for (const width of [1912, 1440, 1280]) {
+    test(`aberto ${width}px: itens empurrados, sem quebra, borda direita fixa`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/?ccdnocache=open${width}`, { waitUntil: 'networkidle' });
+      await dismissNoptin(page);
+      const before = await headerMetrics(page);
+      await page.locator('#main_menu .ccd-nav-search__toggle').evaluate((el: HTMLElement) => el.click());
+      await page.waitForTimeout(320);
+      const during = await headerMetrics(page);
+      expect(during.expandPos).toBe('static');
+      expect(during.expand?.w || 0).toBeGreaterThanOrEqual(180);
+      expect(during.expand?.w || 0).toBeLessThanOrEqual(280);
+      expect(Math.abs((during.headerH || 0) - (before.headerH || 0))).toBeLessThanOrEqual(1);
+      expect(Math.abs((during.logo?.w || 0) - (before.logo?.w || 0))).toBeLessThanOrEqual(1);
+      expect(Math.abs((during.toggle?.right || 0) - (before.toggle?.right || 0))).toBeLessThanOrEqual(1);
+      const ys = during.items.map((i) => i.box?.y || 0);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(1);
+      const first = during.items[0].box!;
+      const logoRight = during.logo!.right;
+      expect(first.x).toBeGreaterThan(logoRight);
+    });
+  }
+
+  test('navegação entre páginas mantém header (≤1px)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?ccdnocache=navhome', { waitUntil: 'networkidle' });
+    await dismissNoptin(page);
+    const hrefs = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLAnchorElement>('#main_menu > li:not(.ccd-nav-search) > a'))
+        .map((a) => a.getAttribute('href') || '')
+        .filter((h) => h && !h.startsWith('#'))
+    );
+    const base = await headerMetrics(page);
+    for (const href of hrefs.slice(0, 6)) {
+      await page.goto(href, { waitUntil: 'networkidle' });
+      await dismissNoptin(page);
+      const m = await headerMetrics(page);
+      expect(Math.abs((m.logo?.w || 0) - (base.logo?.w || 0))).toBeLessThanOrEqual(1);
+      expect(Math.abs((m.logo?.x || 0) - (base.logo?.x || 0))).toBeLessThanOrEqual(1);
+      expect(Math.abs((m.headerH || 0) - (base.headerH || 0))).toBeLessThanOrEqual(1);
+      expect(Math.abs((m.toggle?.right || 0) - (base.toggle?.right || 0))).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('mobile 390: lupa no fluxo, sem overflow/overlay', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/blog/?ccdnocache=buscar2', { waitUntil: 'domcontentloaded' });

@@ -276,8 +276,8 @@ function ccd_perf_header_nav_critical_css() {
 		. 'max-height:70px;max-width:100%;}'
 		/* Produção: flex 1 0 0px + justify-content flex-end — menu na borda direita. */
 		. '#page-top .main_menu_col{flex:1 0 0px;min-width:0;display:flex;align-items:center;justify-content:flex-end;}'
-		. '#main_menu,ul.main-menu,#menu-menu-principal{display:flex!important;align-items:center!important;'
-		. 'flex-wrap:nowrap!important;width:auto!important;margin:0!important;}'
+		/* Sem flex-wrap/width forçados: produção (tema) usa wrap; nowrap quebrava ≤900px (menu sobre o logo). */
+		. '#main_menu,ul.main-menu,#menu-menu-principal{display:flex;align-items:center;margin:0;}'
 		. '#main_menu>li>a,ul.main-menu>li>a,#menu-menu-principal>li>a{'
 		. 'display:flex!important;align-items:center!important;box-sizing:border-box!important;'
 		. 'height:2.75rem!important;min-height:2.75rem!important;padding:0 0.85rem!important;'

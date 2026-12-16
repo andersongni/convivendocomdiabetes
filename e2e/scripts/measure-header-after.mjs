@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mede header local/staging pós-fix vs baseline produção (closed + open).
  * Uso: node scripts/measure-header-after.mjs [baseUrl]
  */
@@ -8,14 +8,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const outDir = path.resolve(__dirname, '../../local-baseline-raw/header-baseline/after');
+const outDir = path.resolve(
+  __dirname,
+  '../../local-baseline-raw/header-baseline',
+  process.env.CCD_AFTER_DIR || 'after'
+);
 fs.mkdirSync(outDir, { recursive: true });
 
 const base =
   process.argv[2] ||
   process.env.CCD_BASE_URL ||
   'http://127.0.0.1:8080';
-const widths = [1912, 1440, 1280, 1024, 768, 430, 390, 360];
+const widths = (process.env.CCD_WIDTHS || '1912,1440,1280,1200,1024,900,768,430,390,360').split(',').map(Number);
 
 function authHeader() {
   const u = process.env.CCD_STAGING_HTTP_USER;
@@ -162,3 +166,4 @@ for (const width of widths) {
 fs.writeFileSync(path.join(outDir, 'after.json'), JSON.stringify({ base, rows }, null, 2));
 console.log('wrote', path.join(outDir, 'after.json'));
 await browser.close();
+

@@ -1,7 +1,6 @@
 # Auditoria axe / Lighthouse / contraste — header, busca e resíduos UX
 
-Ferramentas **temporárias** (fora do `package.json`): `@axe-core/playwright` via `e2e/node_modules`
-já existente, Lighthouse em `%TEMP%\ccd-audit`. Scripts: `e2e/scripts/axe-audit.mjs`,
+Ferramentas **temporárias** (fora do `package.json`): `axe-core` e Lighthouse instalados fora do repo em `%TEMP%\ccd-audit` (`CCD_AUDIT_DIR`). Scripts: `e2e/scripts/axe-audit.mjs`,
 `contrast-audit.mjs`, `lighthouse-run.mjs`. Brutos em `local-baseline-raw/header-baseline/{axe,contrast,lighthouse}/`.
 
 Alvos: produção (somente leitura, sem a lupa), staging (SHA servido do commit da jornada) e local.

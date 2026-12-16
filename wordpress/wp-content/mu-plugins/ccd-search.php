@@ -18,7 +18,7 @@ function ccd_search_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.5.1';
+	$ver = '1.5.2';
 	if ( get_option( 'ccd_search_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -819,14 +819,15 @@ ul.main-menu > li.ccd-nav-search {
 	padding: 0.55rem 1.1rem;
 	border: 0;
 	border-radius: 999px;
-	background: #03a9f4;
+	/* Texto branco 14px/700: AA exige 4,5:1 (#03a9f4 dava 2,8:1). */
+	background: #0277bd;
 	color: #ffffff;
 	font-weight: 700;
 	cursor: pointer;
 }
 .ccd-search-form__submit:hover,
 .ccd-search-form__submit:focus-visible {
-	background: #0288d1;
+	background: #01579b;
 }
 .ccd-search-form__submit:focus-visible {
 	outline: 3px solid #01579b;

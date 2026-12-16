@@ -46,5 +46,6 @@ require_once $root . '/wordpress/wp-content/mu-plugins/ccd-page-cache-lib.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-page-cache.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-breadcrumb.php';
 require_once $root . '/wordpress/wp-content/mu-plugins/ccd-search.php';
+require_once $root . '/wordpress/wp-content/mu-plugins/ccd-card-placeholder.php';
 
 // ccd-backup: carregado em tests/load-ccd-backup.php a partir dos testes (coverage).

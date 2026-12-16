@@ -1071,7 +1071,7 @@ body:not(.home):not(.mesmerize-front-page) .ccd-page-chrome {
 	align-items: center !important;
 	margin-top: auto !important;
 	padding-top: 0.55rem !important;
-	min-height: 40px !important;
+	min-height: 44px !important;
 	font-weight: 700 !important;
 	color: var(--ccd-a11y-link) !important;
 	text-decoration: none !important;

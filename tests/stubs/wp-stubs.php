@@ -173,6 +173,11 @@ if (!function_exists('esc_url')) {
 		return (string) $url;
 	}
 }
+if (!function_exists('esc_url_raw')) {
+	function esc_url_raw($url) {
+		return (string) $url;
+	}
+}
 if (!function_exists('home_url')) {
 	function home_url($path = '') {
 		$path = (string) $path;

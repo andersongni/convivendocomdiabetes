@@ -123,4 +123,19 @@ final class SearchFormTest extends TestCase {
 		$this->assertStringContainsString( '<span class="ccd-excerpt-text">Texto do card.</span>', $out );
 		$this->assertStringContainsString( 'class="read-more ccd-read-more"', $out );
 	}
+
+	public function test_wrap_excerpt_accepts_wpautop_paragraph_wrapper(): void {
+		$GLOBALS['ccd_test']['is_search'] = true;
+		$html                             = '<p>Texto do card. &hellip; <a class="read-more ccd-read-more" href="/x/" aria-label="Leia mais: X">Leia mais</a></p>' . "\n";
+		$out                              = ccd_search_wrap_excerpt_read_more( $html );
+		$this->assertStringStartsWith( '<p><span class="ccd-excerpt-text">Texto do card. &hellip;</span> <a class="read-more ccd-read-more"', $out );
+		$this->assertStringEndsWith( '</a></p>', $out );
+		$this->assertSame( 1, substr_count( $out, 'ccd-excerpt-text' ) );
+	}
+
+	public function test_wrap_excerpt_keeps_only_link_when_text_is_empty(): void {
+		$GLOBALS['ccd_test']['is_search'] = true;
+		$html                             = '<p><a class="read-more ccd-read-more" href="/x/">Leia mais</a></p>';
+		$this->assertSame( $html, ccd_search_wrap_excerpt_read_more( $html ) );
+	}
 }

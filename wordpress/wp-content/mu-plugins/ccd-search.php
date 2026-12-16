@@ -578,15 +578,18 @@ function ccd_search_wrap_excerpt_read_more( $excerpt ) {
 	if ( ! ( is_home() || is_front_page() || is_archive() || is_search() || is_category() || is_tag() || is_author() ) ) {
 		return $excerpt;
 	}
-	if ( ! preg_match( '/^(.*)(<a\b[^>]*\b(?:read-more|ccd-read-more)\b[^>]*>.*?<\/a>)\s*$/is', $excerpt, $m ) ) {
+	// wpautop envolve o excerpt em <p>...</p>: aceitar o wrapper opcional (senão o wrap nunca casa).
+	if ( ! preg_match( '/^(\s*<p\b[^>]*>)?(.*?)(<a\b[^>]*\b(?:read-more|ccd-read-more)\b[^>]*>.*?<\/a>)\s*(<\/p>)?\s*$/is', $excerpt, $m ) ) {
 		return $excerpt;
 	}
-	$text = rtrim( $m[1] );
-	$link = $m[2];
+	$open  = isset( $m[1] ) ? $m[1] : '';
+	$text  = rtrim( $m[2] );
+	$link  = $m[3];
+	$close = isset( $m[4] ) ? $m[4] : '';
 	if ( $text === '' ) {
-		return $link;
+		return $open . $link . $close;
 	}
-	return '<span class="ccd-excerpt-text">' . $text . '</span> ' . $link;
+	return $open . '<span class="ccd-excerpt-text">' . $text . '</span> ' . $link . $close;
 }
 add_filter( 'the_excerpt', 'ccd_search_wrap_excerpt_read_more', 50 );
 
@@ -652,9 +655,9 @@ ul.main-menu > li.ccd-nav-search {
 	display: flex;
 	align-items: center;
 	flex-direction: row;
+	align-items: flex-start;
 	position: static;
 	margin: 0;
-	align-items: flex-start;
 	gap: 0;
 }
 .ccd-nav-search__toggle {

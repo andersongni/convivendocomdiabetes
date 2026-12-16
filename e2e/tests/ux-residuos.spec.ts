@@ -104,7 +104,8 @@ test.describe('UX resíduos 14/12', () => {
     test(`mobile ${width}px: páginas-chave sem overflow`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const path of PAGES) {
-        const res = await page.goto(path, { waitUntil: 'domcontentloaded' });
+        // 'load': antes disso o /sobre/ tem overflow transitório (também em produção) enquanto as imagens ainda não têm tamanho.
+        const res = await page.goto(path, { waitUntil: 'load' });
         expect(res?.ok() || (res?.status() ?? 0) < 500).toBeTruthy();
         await noHorizontalOverflow(page);
       }

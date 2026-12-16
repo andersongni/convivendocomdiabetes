@@ -44,8 +44,7 @@ Script: `e2e/scripts/measure-fallback.mjs` → `local-baseline-raw/header-baseli
 
 Notas honestas:
 
-- O crescimento é **32,4px** em 961–1166 (menor que os ~48px estimados) porque o `li` da lupa
-  aberta reaproveita a altura do campo (40px) sem o padding vertical do item.
+- O crescimento é **32,4px** em 961–1166 (menor que os ~48px estimados na decisão); em 768–960 é 48,2px (3ª linha) e no mobile 52px. Valores medidos, não estimados.
 - Em 961–1166 a linha 1 do menu sobe ~9px ao abrir (de 25 para 16), pois o container deixa de
   centralizar um item de 1 linha e passa a distribuir 2 linhas. Fechar restaura a posição original
   (diferença 0px, coberto por teste).
@@ -53,12 +52,12 @@ Notas honestas:
 
 ## Fechar / teclado
 
-Testado em `e2e/tests/nav-focus-and-fallback.spec.ts` (1100 px e 1024 px):
+Testado em `e2e/tests/nav-focus-and-fallback.spec.ts` (1170, 1167, 1166, 1100, 1024, 900, 768 e mobile 430/390/360):
 
-- Fechar (botão, **Esc** ou clique fora) restaura geometria do menu **exata** (Δ0) e a altura do header.
-- **Esc**: foco volta ao botão da lupa; `aria-expanded=false`; painel fora da árvore a11y.
-- **Clique fora** fecha sem roubar o foco do alvo clicado.
-- Abrir move o foco para o campo; Tab percorre campo → limpar → buscar sem sair da região.
+- Abrir: foco vai para o campo; sem overlay, sem item coberto, sem overflow horizontal; logo e fonte intactos.
+- **Esc**: fecha, foco volta à lupa, `aria-expanded=false`; geometria do menu/lupa/logo idêntica à anterior (tolerância 0,5px).
+- Reabrir preserva o termo digitado; **clique fora** fecha e restaura a geometria.
+- Anel de foco do teclado visível e não recortado em todos os itens do menu e na lupa (1440px).
 
 ## Evidências
 

@@ -15,6 +15,11 @@ const outDir = path.resolve(
 );
 fs.mkdirSync(outDir, { recursive: true });
 
+test.skip(
+  process.env.CCD_E2E_MINIMAL_SEED === '1',
+  'depende de conteúdo/menu/WPForms reais (local e staging); o seed mínimo do CI não os tem'
+);
+
 async function prepare(page: Page) {
   await page.goto('/contato/?ccdnocache=email1', { waitUntil: 'networkidle' });
   await page.evaluate(() => {

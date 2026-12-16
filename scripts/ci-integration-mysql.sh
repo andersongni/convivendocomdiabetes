@@ -488,7 +488,8 @@ if [ "${CCD_CI_SKIP_E2E:-}" != "1" ] && command -v npm >/dev/null 2>&1; then
     cd "${SCRIPT_DIR}/../e2e"
     npm ci --no-fund --no-audit
     npx playwright install chromium --with-deps
-    CCD_E2E_BASE_URL="${BASE}" npm run test:ci
+    # Seed mínimo (sem posts/menu/WPForms reais): specs de conteúdo real se auto-pulam (staging/local os cobrem).
+    CCD_E2E_MINIMAL_SEED=1 CCD_E2E_BASE_URL="${BASE}" npm run test:ci
   )
 else
   echo "[ci] Playwright E2E pulado (CCD_CI_SKIP_E2E=1 ou npm ausente)"

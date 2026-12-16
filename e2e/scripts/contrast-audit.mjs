@@ -214,6 +214,8 @@ await p2.evaluate(() =>
     .querySelectorAll('div.noptin-popup, div.noptin-popup-overlay, div[class*="noptin-popup"]')
     .forEach((e) => (e.style.display = 'none'))
 );
+const hasSearch = (await p2.locator('.ccd-nav-search__toggle:visible').count()) > 0; // produção ainda não tem a lupa
+if (hasSearch) {
 await p2.locator('.ccd-nav-search__toggle:visible').first().click();
 await p2.waitForTimeout(700);
 const focusInfo = await p2.evaluate(() => {
@@ -262,6 +264,7 @@ const bf = parse(btn.c);
 const bb = parse(btn.bg);
 rows.pop();
 rows.push({ name: 'botão Buscar (página de busca): texto sobre fundo do botão', selector: '.ccd-search-form__submit', fg: bf.rgb.join(','), bg: bb.rgb.join(','), ratio: f1(ratio(bf.rgb, bb.rgb)), need: 4.5, pass: ratio(bf.rgb, bb.rgb) >= 4.5 });
+}
 await p2.close();
 await browser.close();
 

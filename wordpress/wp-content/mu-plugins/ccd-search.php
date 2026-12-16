@@ -632,15 +632,34 @@ ul.main-menu > li.ccd-nav-search {
 	margin: 0;
 }
 /*
- * Fallback < 1167px (container 90vw − logo 240 − menu 579 − lupa 45 − folga < campo mínimo 180):
- * busca aberta vai para a 2ª linha do menu, no fluxo, alinhada à direita. Fechar restaura a linha única.
+ * Fallback < 1167px (container 90vw − logo 240 − menu+lupa 624,2 − margem 5,6 < campo mínimo 180):
+ * busca aberta vai para a 2ª linha (ou, abaixo de 961px, onde o menu fechado já quebra, para a linha
+ * seguinte), no fluxo, alinhada à direita. Fechar restaura exatamente o estado anterior.
  * Contrato documentado em docs/sprint-1/busca-fallback.md.
  */
-@media (max-width: 1166.98px) and (min-width: 768px) {
-	.ccd-nav-search.is-open {
+@media (max-width: 960px) and (min-width: 768px) {
+	/* Menu fechado já quebra em 2 linhas (largura do menu 624,2px > coluna): só a busca aberta ganha linha própria. */
+	#main_menu > li.ccd-nav-search.is-open,
+	ul.main-menu > li.ccd-nav-search.is-open {
 		flex: 0 0 100%;
 		justify-content: flex-end;
 	}
+}
+@media (max-width: 1166.98px) and (min-width: 961px) {
+	/* Linha 1 não se move: o espaço da lupa fica reservado (45,2px = 2 × .85rem + ícone 18px). */
+	#main_menu:has(> li.ccd-nav-search.is-open),
+	ul.main-menu:has(> li.ccd-nav-search.is-open) {
+		justify-content: flex-end;
+		padding-right: calc(1.7rem + 18px);
+	}
+	#main_menu > li.ccd-nav-search.is-open,
+	ul.main-menu > li.ccd-nav-search.is-open {
+		flex: 0 0 100%;
+		justify-content: flex-end;
+		margin-right: calc(-1.7rem - 18px);
+	}
+}
+@media (max-width: 1166.98px) and (min-width: 768px) {
 	.ccd-nav-search.is-open .ccd-nav-search__shell,
 	.ccd-nav-search.is-open .ccd-nav-search__form {
 		justify-content: flex-end;

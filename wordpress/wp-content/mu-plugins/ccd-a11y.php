@@ -1226,6 +1226,19 @@ select:focus-visible,
 	outline-offset: 3px !important;
 }
 
+/*
+ * Menu: o <li> do tema tem overflow:hidden e recortava o anel de foco externo (invisível ao Tab).
+ * Anel interno (offset negativo): mesma cor/espessura, sempre dentro da caixa do item.
+ */
+#main_menu > li > a:focus-visible,
+ul.main-menu > li > a:focus-visible,
+#menu-menu-principal > li > a:focus-visible,
+#main_menu > li.ccd-nav-search .ccd-nav-search__toggle:focus-visible,
+ul.main-menu > li.ccd-nav-search .ccd-nav-search__toggle:focus-visible {
+	outline: 3px solid var(--ccd-a11y-focus) !important;
+	outline-offset: -3px !important;
+}
+
 /* Skip link util */
 .skip-link.screen-reader-text:focus {
 	position: fixed !important;

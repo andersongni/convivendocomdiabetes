@@ -168,16 +168,8 @@ ul.offcanvas_menu > li {
 }
 #main_menu > li > a,
 ul.main-menu > li > a,
-#menu-menu-principal > li > a {
-	display: flex !important;
-	align-items: center !important;
-	height: 2.75rem !important;
-	min-height: 2.75rem !important;
-	padding: 0 0.85rem !important;
-	box-sizing: border-box !important;
-	line-height: 1.2 !important;
-}
 ul.dropdown-menu > li > a,
+#menu-menu-principal > li > a,
 #offcanvas_menu > li > a,
 ul.offcanvas_menu > li > a {
 	display: block !important;

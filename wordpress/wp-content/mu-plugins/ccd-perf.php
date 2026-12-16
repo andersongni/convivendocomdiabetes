@@ -277,18 +277,18 @@ function ccd_perf_header_nav_critical_css() {
 		/* Produção: flex 1 0 0px + justify-content flex-end — menu na borda direita. */
 		. '#page-top .main_menu_col{flex:1 0 0px;min-width:0;display:flex;align-items:center;justify-content:flex-end;}'
 		/* Sem flex-wrap/width forçados: produção (tema) usa wrap; nowrap quebrava ≤900px (menu sobre o logo). */
-		. '#main_menu,ul.main-menu,#menu-menu-principal{display:flex;align-items:center;margin:0;}'
+		. '#main_menu,ul.main-menu,#menu-menu-principal{display:flex;margin:0;}'
+		/* Paridade produção: <a> display:block, padding .85rem, line-height 1.4 → ~48px (sem height fixo). */
 		. '#main_menu>li>a,ul.main-menu>li>a,#menu-menu-principal>li>a{'
-		. 'display:flex!important;align-items:center!important;box-sizing:border-box!important;'
-		. 'height:2.75rem!important;min-height:2.75rem!important;padding:0 0.85rem!important;'
+		. 'display:block!important;box-sizing:border-box!important;padding:0.85rem!important;'
 		. 'font-family:"Open Sans",sans-serif!important;font-size:0.9375rem!important;font-weight:600!important;'
-		. 'letter-spacing:0.02em!important;line-height:1.2!important;white-space:nowrap!important;'
+		. 'letter-spacing:0.02em!important;line-height:1.4!important;white-space:nowrap!important;'
 		. 'font-synthesis:none!important;}'
 		/* Lupa: mesma caixa dos itens; sublinhado só hover/foco/aberto (CSS completo em ccd-search). */
 		. '.ccd-nav-search{display:flex;align-items:center;list-style:none;flex:0 0 auto;padding:0!important;}'
-		. '.ccd-nav-search__shell,.ccd-nav-search__form{display:flex;align-items:center;height:2.75rem;margin:0;}'
+		. '.ccd-nav-search__shell,.ccd-nav-search__form{display:flex;align-items:flex-start;margin:0;}'
 		. '.ccd-nav-search__toggle{display:inline-flex;align-items:center;justify-content:center;'
-		. 'box-sizing:border-box;min-width:40px;min-height:40px;height:2.75rem;padding:0 0.85rem;'
+		. 'box-sizing:border-box;min-width:40px;height:calc(1.4*0.9375rem + 1.7rem + 3px);padding:0 0.85rem;'
 		. 'border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#243944;}'
 		. '.ccd-nav-search--mobile{display:none;}'
 		. '@media (max-width:767px){'

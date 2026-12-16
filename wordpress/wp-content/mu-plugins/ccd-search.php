@@ -18,7 +18,7 @@ function ccd_search_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.5.0';
+	$ver = '1.5.1';
 	if ( get_option( 'ccd_search_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -628,9 +628,24 @@ ul.main-menu > li.ccd-nav-search {
 	padding: 0 !important;
 	margin: 0;
 }
-/* Aberta e sem espaço na linha (tablet): vai para linha própria, alinhada à direita. */
-.ccd-nav-search.is-open {
-	margin-left: auto;
+/*
+ * Fallback < 1167px (container 90vw − logo 240 − menu 579 − lupa 45 − folga < campo mínimo 180):
+ * busca aberta vai para a 2ª linha do menu, no fluxo, alinhada à direita. Fechar restaura a linha única.
+ * Contrato documentado em docs/sprint-1/busca-fallback.md.
+ */
+@media (max-width: 1166.98px) and (min-width: 768px) {
+	.ccd-nav-search.is-open {
+		flex: 0 0 100%;
+		justify-content: flex-end;
+	}
+	.ccd-nav-search.is-open .ccd-nav-search__shell,
+	.ccd-nav-search.is-open .ccd-nav-search__form {
+		justify-content: flex-end;
+	}
+	.ccd-nav-search.is-open .ccd-nav-search__expand {
+		width: 17.5rem;
+		max-width: calc(100% - 3.5rem);
+	}
 }
 .ccd-nav-search__shell,
 .ccd-nav-search__form {
@@ -638,8 +653,8 @@ ul.main-menu > li.ccd-nav-search {
 	align-items: center;
 	flex-direction: row;
 	position: static;
-	height: 2.75rem;
 	margin: 0;
+	align-items: flex-start;
 	gap: 0;
 }
 .ccd-nav-search__toggle {
@@ -648,9 +663,9 @@ ul.main-menu > li.ccd-nav-search {
 	justify-content: center;
 	box-sizing: border-box;
 	min-width: 40px;
-	min-height: 40px;
 	width: auto;
-	height: 2.75rem;
+	/* = <a> do menu (line-height 1.4 + padding .85rem*2) + borda de 3px do sublinhado. */
+	height: calc(1.4 * 0.9375rem + 1.7rem + 3px);
 	padding: 0 0.85rem;
 	margin: 0;
 	border: 0;
@@ -709,7 +724,7 @@ ul.main-menu > li.ccd-nav-search {
 	width: clamp(11.25rem, calc(min(1232px, 90vw) - 872px), 17.5rem);
 	max-width: 17.5rem;
 	min-width: 11.25rem;
-	margin: 0 0.35rem 0 0;
+	margin: 0.256rem 0.35rem 0 0;
 	padding: 0 0.55rem;
 	opacity: 1;
 	pointer-events: auto;

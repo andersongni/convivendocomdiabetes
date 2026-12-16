@@ -1,37 +1,58 @@
 name: Smoke staging
 
-# Não usar on.push / workflow_run no SHA do CI: Wait for CI no Railway
-# esperaria este smoke e o smoke esperaria o deploy → deadlock.
+# Anti-deadlock com o Wait for CI do Railway (checkSuites):
+#   - on.push / pull_request / workflow_run / check_suite NO MESMO SHA criariam uma check suite que o
+#     Railway esperaria enquanto este smoke espera o deploy -> deadlock. Não usar.
+#   - `deployment_status` só dispara DEPOIS que o Railway marca o deploy como `success`: a check suite
+#     deste workflow nasce quando o deploy já terminou, portanto não é esperada por ninguém.
+#     Roda a partir do arquivo no SHA implantado (funciona na branch da jornada; não depende de `main`).
+#   - workflow_dispatch / repository_dispatch continuam como gatilho manual/webhook (exigem o arquivo na
+#     branch padrão; ver docs/CI.md).
+# Falha do smoke fica visível: check vermelho no commit implantado e job vermelho em Actions.
 on:
+  deployment_status:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "SHA que o staging deve servir (prefixo aceito)"
+        required: false
   repository_dispatch:
     types: [railway-staging-deploy]
 
 permissions:
   contents: read
 
-concurrency:
-  group: smoke-staging
-  cancel-in-progress: true
-
 jobs:
   smoke:
-    name: staging auth + noindex
+    # No nível do job: execuções puladas (deployment_status != success) não entram na fila.
+    concurrency:
+      group: smoke-staging
+      cancel-in-progress: false
+    name: staging smoke (SHA servido + auth + noindex + marcadores)
+    # deployment_status: só o ambiente staging do Railway e só estado success.
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       contains(github.event.deployment.environment, 'staging'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout
+      - name: Checkout (no SHA implantado)
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
 
       - name: Smoke staging
         env:
           CCD_STAGING_HTTP_USER: ${{ secrets.CCD_STAGING_HTTP_USER }}
           CCD_STAGING_HTTP_PASS: ${{ secrets.CCD_STAGING_HTTP_PASS }}
           STAGING_BASE: ${{ vars.STAGING_BASE }}
-          # Falha se o HTML/header do staging não tiver o SHA do commit esperado.
-          EXPECTED_DEPLOY_SHA: ${{ github.event.client_payload.commit_sha || github.event.client_payload.sha || github.sha }}
+          # O staging DEVE servir exatamente o SHA implantado (header X-CCD-Deploy-Sha e <meta>).
+          EXPECTED_DEPLOY_SHA: ${{ github.event.deployment.sha || github.event.inputs.expected_sha || github.event.client_payload.commit_sha || github.event.client_payload.sha || github.sha }}
+          # Tolera propagação do edge/cache logo após o success (nunca mascara: estourou o prazo = FAIL).
+          SMOKE_WAIT_SECONDS: "180"
         run: |
           set -euo pipefail
-          chmod +x scripts/smoke-staging.sh
-          # STAGING_BASE opcional (vars); script tem default público do staging.
           echo "EXPECTED_DEPLOY_SHA=${EXPECTED_DEPLOY_SHA}"
+          chmod +x scripts/smoke-staging.sh
           ./scripts/smoke-staging.sh

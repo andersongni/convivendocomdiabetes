@@ -5,7 +5,7 @@
 ```
 localhost → push jornada-melhorias-local → CI completo
         → Railway staging (Wait for CI / checkSuites)
-        → Smoke staging (repository_dispatch / manual)
+        → Smoke staging (deployment_status success do Railway / manual)
         → PR para main → CI + CodeQL
         → merge → Railway production (Wait for CI)
         → Smoke production (repository_dispatch / cron / manual)
@@ -19,10 +19,17 @@ O Wait for CI do Railway espera check suites do **mesmo SHA** disparadas por **p
 
 Smoke staging/produção **não** usam `on.push` nem `workflow_run` nesse SHA. Triggers seguros:
 
-- `repository_dispatch` (webhook Railway `Deployment.deployed`)
-- `schedule` / `workflow_dispatch`
+- **`deployment_status`** (staging): o Railway cria um *GitHub Deployment* por SHA
+  (`convivendocomdiabetes / staging`, `railway-app[bot]`) e marca `success` só depois do deploy. O
+  workflow roda a partir do arquivo **no SHA implantado** (funciona na branch da jornada, sem `main`) e
+  sua check suite nasce depois do deploy → ninguém a espera → **sem deadlock**.
+- `repository_dispatch` (webhook Railway `Deployment.deployed`), `schedule` / `workflow_dispatch`
+  (estes só existem se o arquivo estiver na branch padrão).
 
 Se o smoke rodasse no push do CI, o Wait for CI esperaria o smoke e o smoke esperaria o deploy.
+
+> `workflow_run`, `schedule`, `repository_dispatch` e `workflow_dispatch` só disparam com o arquivo na
+> branch padrão (`main`), que na jornada está congelada — por isso o staging usa `deployment_status`.
 
 ## CI (`.github/workflows/ci.yml`)
 
@@ -80,11 +87,30 @@ Equivalentes Infection: [`docs/mutation-equivalents.md`](./mutation-equivalents.
 
 Secrets (nomes): `CCD_STAGING_HTTP_USER`, `CCD_STAGING_HTTP_PASS`. Nunca logar senha.
 
-Valida: 401 sem auth; `/ccdhealth`+`/ccdready` 200; home/internas/post/busca 200 com auth; noindex; `robots.txt` Disallow.
+Valida (cada item é *hard fail*, sem `|| true`/WARN):
 
-Triggers: `repository_dispatch` (`railway-staging-deploy`), `workflow_dispatch`.
+- 401 sem auth (+ `WWW-Authenticate: Basic`); `/ccdhealth` e `/ccdready` 200;
+- **SHA servido** (`X-CCD-Deploy-Sha` e `<meta name="ccd-deploy-sha">`) == SHA implantado; sem
+  `EXPECTED_DEPLOY_SHA` o script **falha** (só `SMOKE_ALLOW_ANY_SHA=1`, uso manual);
+- home/sobre/blog/contato/clipping/busca/busca vazia/post 200 com auth e `noindex`; `robots.txt` Disallow;
+- marcadores da jornada: lupa `aria-label="Buscar"` (fechada, painel `aria-hidden`), CSS do fallback da
+  busca (768–960 e 961–1166px), anel de foco interno do menu, formulário de busca, campo e-mail do
+  contato (regra que devolve a caixa do `<rect>` do envelope; sem `background-image` chevron; "Assunto"
+  mantém o seu), cards do blog (todo card com "Leia mais", `ccd-excerpt-text`, CSS do placeholder 3:2) e
+  o post conhecido sem imagem usando o placeholder (link fora da tabulação e da árvore a11y).
 
-Script: `scripts/smoke-staging.sh`.
+Triggers: `deployment_status` (success, ambiente `staging`), `workflow_dispatch` (input `expected_sha`),
+`repository_dispatch` (`railway-staging-deploy`). Falha = check vermelho no commit implantado.
+
+Script: `scripts/smoke-staging.sh` (`SMOKE_WAIT_SECONDS` aguarda o SHA propagar; estourou = FAIL).
+Operador local: `CCD_STAGING_HTTP_USER/PASS` + `EXPECTED_DEPLOY_SHA=$(git rev-parse HEAD) SMOKE_WAIT_SECONDS=600 bash scripts/smoke-staging.sh`.
+
+### E2E no CI (seed mínimo)
+
+`scripts/ci-integration-mysql.sh` roda o Playwright com `CCD_E2E_MINIMAL_SEED=1`: specs que dependem de
+conteúdo/menu/WPForms reais (`cards-placeholder`, `contato-email-icon`, `nav-focus-and-fallback`) se
+auto-pulam (`test.skip`) — não há como representá-los no seed mínimo sem inventar conteúdo editorial. Eles
+rodam contra o local e contra o staging (`CCD_E2E_BASE_URL`).
 
 ### Ignore de coverage permitido
 

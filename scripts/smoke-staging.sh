@@ -1,136 +1,173 @@
 #!/usr/bin/env bash
-# Smoke de staging (Basic auth + noindex). Nunca imprime senha.
-# Secrets via env: CCD_STAGING_HTTP_USER, CCD_STAGING_HTTP_PASS
-# Opcional: STAGING_BASE=https://ccd-staging-wp-staging.up.railway.app
+# Smoke de staging (Basic auth + noindex + marcadores da jornada). Nunca imprime senha.
+#
+# Nada aqui é "best effort": toda checagem que falha encerra com exit 1 e imprime FAIL.
+# Sem `|| true` em assertivas, sem WARN no lugar de FAIL.
+#
+# Env:
+#   CCD_STAGING_HTTP_USER / CCD_STAGING_HTTP_PASS   (obrigatório)
+#   STAGING_BASE         default https://ccd-staging-wp-staging.up.railway.app
+#   EXPECTED_DEPLOY_SHA  (ou CCD_EXPECTED_SHA) SHA que o staging DEVE servir; sem ele, o script FALHA
+#                        (use SMOKE_ALLOW_ANY_SHA=1 só para inspeção manual, nunca em CI)
+#   SMOKE_WAIT_SECONDS   espera (poll de 10s) até o staging servir EXPECTED_DEPLOY_SHA; default 0
 set -euo pipefail
 
 STAGING_BASE="${STAGING_BASE:-https://ccd-staging-wp-staging.up.railway.app}"
 STAGING_BASE="${STAGING_BASE%/}"
+TMP="$(mktemp -d)"
+trap 'rm -rf "${TMP}"' EXIT
+
+fail() {
+  echo "FAIL: $*"
+  exit 1
+}
 
 USER="${CCD_STAGING_HTTP_USER:-}"
 PASS="${CCD_STAGING_HTTP_PASS:-}"
-
-if [ -z "${USER}" ] || [ -z "${PASS}" ]; then
-  echo "FAIL: CCD_STAGING_HTTP_USER / CCD_STAGING_HTTP_PASS ausentes"
-  exit 1
-fi
-
+[ -n "${USER}" ] && [ -n "${PASS}" ] || fail "CCD_STAGING_HTTP_USER / CCD_STAGING_HTTP_PASS ausentes"
 auth_args=(-u "${USER}:${PASS}")
 
+EXPECTED_SHA="${EXPECTED_DEPLOY_SHA:-${CCD_EXPECTED_SHA:-}}"
+EXPECTED_SHA="$(printf '%s' "${EXPECTED_SHA}" | tr 'A-F' 'a-f')"
+if [ -z "${EXPECTED_SHA}" ] && [ "${SMOKE_ALLOW_ANY_SHA:-0}" != "1" ]; then
+  fail "EXPECTED_DEPLOY_SHA não definido: o smoke precisa provar qual SHA o staging serve"
+fi
+
+# ---------------------------------------------------------------- 1. acesso
 echo "==> 401 sem credencial ${STAGING_BASE}/"
-code=$(curl -sS -o /tmp/ccd-stg-noauth.body -w '%{http_code}' --max-time 25 \
-  "${STAGING_BASE}/" || echo 000)
+code=$(curl -sS -D "${TMP}/noauth.hdr" -o "${TMP}/noauth.body" -w '%{http_code}' --max-time 25 "${STAGING_BASE}/" || echo 000)
 echo "GET / (noauth) => ${code}"
-test "${code}" = "401"
-grep -qi 'Authentication required' /tmp/ccd-stg-noauth.body || true
+[ "${code}" = "401" ] || fail "GET / sem credencial deveria ser 401 (veio ${code})"
+grep -qi '^www-authenticate: Basic' "${TMP}/noauth.hdr" || fail "401 sem WWW-Authenticate: Basic"
+grep -qi 'Authentication required' "${TMP}/noauth.body" || fail "corpo do 401 inesperado"
 
-echo "==> Liveness ${STAGING_BASE}/ccdhealth (sem auth)"
-code=$(curl -sS -o /tmp/ccd-stg-health.body -w '%{http_code}' --max-time 25 \
-  "${STAGING_BASE}/ccdhealth")
-body=$(tr -d '\r' </tmp/ccd-stg-health.body | head -c 64)
-echo "GET /ccdhealth => ${code} body=${body}"
-test "${code}" = "200"
-echo "${body}" | grep -qi 'ok'
+health() {
+  local path="$1" code body
+  code=$(curl -sS -o "${TMP}/h.body" -w '%{http_code}' --max-time 25 "${STAGING_BASE}${path}")
+  body=$(tr -d '\r' <"${TMP}/h.body" | head -c 64)
+  echo "GET ${path} => ${code} body=${body}"
+  [ "${code}" = "200" ] || fail "${path} => ${code}"
+  printf '%s' "${body}" | grep -qi 'ok' || fail "${path} sem 'ok' no corpo"
+}
+echo "==> Liveness/Readiness (sem auth)"
+health /ccdhealth
+health /ccdready
 
-echo "==> Readiness ${STAGING_BASE}/ccdready (sem auth)"
-code=$(curl -sS -o /tmp/ccd-stg-ready.body -w '%{http_code}' --max-time 25 \
-  "${STAGING_BASE}/ccdready")
-body=$(tr -d '\r' </tmp/ccd-stg-ready.body | head -c 64)
-echo "GET /ccdready => ${code} body=${body}"
-test "${code}" = "200"
-echo "${body}" | grep -qi 'ok'
-
-hit() {
-  local path="$1"
-  local out="$2"
-  local code
-  code=$(curl -sS "${auth_args[@]}" -D /tmp/ccd-stg-hdr.txt -o "${out}" -w '%{http_code}' --max-time 40 \
-    "${STAGING_BASE}${path}")
+# ---------------------------------------------------------------- 2. SHA servido
+fetch() { # fetch <path> <nome>  -> ${TMP}/<nome>.html / .hdr ; exit 1 se != 200
+  local path="$1" name="$2" code
+  code=$(curl -sS "${auth_args[@]}" -D "${TMP}/${name}.hdr" -o "${TMP}/${name}.html" -w '%{http_code}' --max-time 45 "${STAGING_BASE}${path}")
   echo "GET ${path} => ${code}"
-  test "${code}" = "200"
-  if ! grep -qiE 'x-robots-tag:.*noindex|noindex' /tmp/ccd-stg-hdr.txt "${out}"; then
-    echo "FAIL: noindex ausente em ${path}"
-    exit 1
-  fi
+  [ "${code}" = "200" ] || fail "GET ${path} => ${code}"
+  tr '\n\r' '  ' <"${TMP}/${name}.html" >"${TMP}/${name}.flat" # 1 linha: permite padrões multi-linha
+  grep -qiE 'x-robots-tag:.*noindex|name=["'\'']robots["'\''][^>]*noindex' "${TMP}/${name}.hdr" "${TMP}/${name}.html" \
+    || fail "noindex ausente em ${path}"
 }
 
-echo "==> Páginas autenticadas"
-hit "/" /tmp/ccd-stg-home.html
-cp /tmp/ccd-stg-hdr.txt /tmp/ccd-stg-home.hdr
-hit "/sobre/" /tmp/ccd-stg-sobre.html
-hit "/blog/" /tmp/ccd-stg-blog.html
-hit "/contato/" /tmp/ccd-stg-contato.html
-hit "/clipping/" /tmp/ccd-stg-clipping.html
-hit "/?s=glicemia" /tmp/ccd-stg-search.html
+served_sha() {
+  local hdr meta
+  hdr=$(grep -iE '^X-CCD-Deploy-Sha:' "${TMP}/home.hdr" | head -n1 | awk '{print tolower($2)}' | tr -d '\r' || true)
+  meta=$(grep -oiE '<meta[^>]+name=["'\'']ccd-deploy-sha["'\''][^>]*>' "${TMP}/home.html" \
+    | grep -oiE 'content=["'\''][0-9a-f]{7,40}["'\'']' | head -n1 | sed -E 's/.*["'\'']([0-9a-f]+)["'\''].*/\1/' || true)
+  SERVED_HDR="${hdr}"
+  SERVED_META="${meta}"
+}
 
-# Um post conhecido do seed/conteúdo sanitizado
-hit "/estudo-premiado-indica-melhor-metodo-para-tratar-retinopatia-diabetica/" /tmp/ccd-stg-post.html
+echo "==> Deploy SHA servido (esperado: ${EXPECTED_SHA:-<qualquer>})"
+deadline=$(( $(date +%s) + ${SMOKE_WAIT_SECONDS:-0} ))
+while :; do
+  fetch "/?smoke=$(date +%s)" home
+  served_sha
+  echo "header X-CCD-Deploy-Sha=${SERVED_HDR:-<ausente>} meta=${SERVED_META:-<ausente>}"
+  [ -n "${SERVED_HDR}${SERVED_META}" ] || fail "marcador ccd-deploy-sha ausente (HTML e header)"
+  [ -z "${SERVED_HDR}" ] || [ -z "${SERVED_META}" ] || [ "${SERVED_HDR}" = "${SERVED_META}" ] \
+    || fail "header (${SERVED_HDR}) e meta (${SERVED_META}) divergem"
+  got="${SERVED_META:-${SERVED_HDR}}"
+  if [ -z "${EXPECTED_SHA}" ]; then
+    echo "WARN-INSPECAO: SMOKE_ALLOW_ANY_SHA=1, SHA servido=${got}"
+    break
+  fi
+  case "${got}" in
+    "${EXPECTED_SHA}"*|*"${EXPECTED_SHA}") echo "OK staging serve o SHA esperado (${got})"; break ;;
+  esac
+  if [ "$(date +%s)" -ge "${deadline}" ]; then
+    fail "SHA no staging (${got}) != esperado (${EXPECTED_SHA})"
+  fi
+  echo "aguardando deploy do SHA esperado (servido ${got})..."
+  sleep 10
+done
+
+# ---------------------------------------------------------------- 3. páginas
+echo "==> Páginas autenticadas"
+fetch "/sobre/" sobre
+fetch "/blog/" blog
+fetch "/contato/?smoke=$(date +%s)" contato
+fetch "/clipping/" clipping
+fetch "/?s=glicemia" search
+fetch "/?s=zzzzinexistente999" search_empty
+fetch "/estudo-premiado-indica-melhor-metodo-para-tratar-retinopatia-diabetica/" post
 
 echo "==> robots.txt"
-code=$(curl -sS "${auth_args[@]}" -o /tmp/ccd-stg-robots.txt -w '%{http_code}' --max-time 25 \
-  "${STAGING_BASE}/robots.txt")
+code=$(curl -sS "${auth_args[@]}" -o "${TMP}/robots.txt" -w '%{http_code}' --max-time 25 "${STAGING_BASE}/robots.txt")
 echo "GET /robots.txt => ${code}"
-test "${code}" = "200"
-grep -qiE 'Disallow:\s*/' /tmp/ccd-stg-robots.txt
+[ "${code}" = "200" ] || fail "robots.txt => ${code}"
+grep -qiE 'Disallow:\s*/' "${TMP}/robots.txt" || fail "robots.txt sem Disallow: /"
 
-# --- Marcadores de SHA / UX (falha se staging servir build antigo) ---
-EXPECTED_SHA="${EXPECTED_DEPLOY_SHA:-${CCD_EXPECTED_SHA:-}}"
-echo "==> Deploy SHA marker"
-hdr_sha=$(grep -iE '^X-CCD-Deploy-Sha:' /tmp/ccd-stg-home.hdr | head -n1 | awk '{print tolower($2)}' | tr -d '\r' || true)
-meta_sha=$(grep -oiE '<meta[^>]+name=["'\'']ccd-deploy-sha["'\''][^>]*>' /tmp/ccd-stg-home.html \
-  | grep -oiE 'content=["'\''][0-9a-f]{7,40}["'\'']' | head -n1 | sed -E 's/.*["'\'']([0-9a-f]+)["'\''].*/\1/' || true)
-echo "header X-CCD-Deploy-Sha=${hdr_sha:-<absent>} meta=${meta_sha:-<absent>}"
-if [ -z "${meta_sha}" ] && [ -z "${hdr_sha}" ]; then
-  echo "FAIL: marcador ccd-deploy-sha ausente (HTML e header)"
-  exit 1
-fi
-got_sha="${meta_sha:-$hdr_sha}"
-if [ -n "${EXPECTED_SHA}" ]; then
-  case "${got_sha}" in
-    "${EXPECTED_SHA}"*) echo "OK deploy SHA matches expected prefix ${EXPECTED_SHA}" ;;
-    *)
-      echo "FAIL: SHA no staging (${got_sha}) != esperado (${EXPECTED_SHA})"
-      exit 1
-      ;;
-  esac
-else
-  echo "OK deploy SHA present (${got_sha}) — EXPECTED_DEPLOY_SHA nao definido"
-fi
+# ---------------------------------------------------------------- 4. marcadores da jornada
+need() { # need <arquivo> <regex> <descrição>
+  grep -qE "$2" "${TMP}/$1.flat" || fail "$3 (padrão ausente em $1)"
+  echo "OK $3"
+}
+absent() { # absent <arquivo> <regex> <descrição>
+  if grep -qE "$2" "${TMP}/$1.flat"; then fail "$3 (padrão presente em $1)"; fi
+  echo "OK $3"
+}
 
-echo "==> UX markers"
-# Contato: campo e-mail sem chevron de select (background-image none no CSS CCD).
-if grep -qiE 'wpforms-field-email[^{]*\{[^}]*background-image:\s*none|input\[type="email"\][^{]*\{[^}]*background-image:\s*none' /tmp/ccd-stg-contato.html \
-  || grep -qi 'background-image: none !important' /tmp/ccd-stg-contato.html; then
-  echo "OK contato email sem chevron (CSS)"
-else
-  # Fallback: CSS do mu-plugin contact-form embutido
-  if grep -q 'ccd-contact' /tmp/ccd-stg-contato.html && grep -q 'wpforms-field-email' /tmp/ccd-stg-contato.html; then
-    echo "OK contato email field presente (CSS chevron assert relaxada se inline minificado)"
-  else
-    echo "FAIL: /contato/ sem marcadores de form e-mail"
-    exit 1
+echo "==> Header/busca (home)"
+need home 'class="ccd-nav-search__toggle"[^>]*aria-label="Buscar"|aria-label="Buscar"[^>]*class="ccd-nav-search__toggle"' "lupa acessível (button aria-label=Buscar)"
+need home 'aria-expanded="false"' "lupa fechada por padrão (aria-expanded=false)"
+need home 'id="ccd-search-header-panel"[^>]*aria-hidden="true"' "painel da busca oculto da árvore a11y quando fechado"
+need home 'max-width: ?960px\) and \(min-width: ?768px\)' "CSS do fallback da busca (768–960px)"
+need home 'max-width: ?1166\.98px\) and \(min-width: ?961px\)' "CSS do fallback da busca (961–1166px)"
+need home 'li > a:focus-visible' "anel de foco interno do menu (li do tema tem overflow:hidden)"
+absent home 'height: ?2\.75rem[^}]*#main_menu|#main_menu[^{]*\{[^}]*height: ?2\.75rem' "sem altura fixa de 44px nos itens do menu"
+
+echo "==> Busca"
+need search 'role="search"' "busca com formulário role=search"
+absent search_empty 'Nothing Found|Nothing found' "busca vazia sem texto legado em inglês"
+need search_empty 'role="search"' "busca vazia mantém formulário"
+
+echo "==> Contato"
+need contato 'wpforms-field-email' "campo e-mail do WPForms presente"
+need contato '\.ccd-field-icon svg rect' "regra que devolve a caixa do envelope (reset do WPForms zerava o rect)"
+need contato 'background-image: ?none ?!important' "e-mail sem background-image (chevron)"
+need contato 'polyline points=.6 9 12 15 18 9' "select 'Assunto' mantém seu próprio chevron"
+
+echo "==> Cards (blog)"
+cards=$(grep -oE '<article[^>]*class="[^"]*blog-post card' "${TMP}/blog.html" | wc -l | tr -d ' ')
+leia=$(grep -oE 'class="read-more ccd-read-more"' "${TMP}/blog.html" | wc -l | tr -d ' ')
+echo "cards=${cards} leia_mais=${leia}"
+[ "${cards}" -ge 1 ] || fail "/blog/ sem cards"
+[ "${leia}" -ge "${cards}" ] || fail "/blog/: ${cards} cards mas só ${leia} 'Leia mais'"
+need blog '<style id="ccd-card-placeholder">' "CSS do placeholder de marca presente nas listagens"
+need blog 'aspect-ratio:3/2' "placeholder na proporção 3:2"
+need blog 'class="ccd-excerpt-text"' "resumo separado do 'Leia mais' (ccd-excerpt-text)"
+
+# Post conhecido sem imagem destacada (slug): se aparecer em alguma listagem, o card deve usar o placeholder.
+KNOWN="metade-dos-diabeticos-morre-devido-a-infarto-ou-avc-mas-apenas-3-temem-essa-complicacao"
+found=0
+for p in "/?s=cardiovascular+AVC" "/category/diabetes/" "/blog/page/2/"; do
+  fetch "${p}" listing
+  if grep -q "${KNOWN}" "${TMP}/listing.html"; then
+    found=1
+    echo "post sem imagem encontrado em ${p}"
+    need listing 'class="post-list-item-thumb "[^>]*tabindex="-1"[^>]*aria-hidden="true"[^>]*>[[:space:]]*<svg class="mesmerize-post-list-item-thumb-placeholder"' "card sem imagem usa placeholder (link fora da tab/a11y)"
+    break
   fi
-fi
+done
+[ "${found}" = "1" ] || fail "post sem imagem conhecido (${KNOWN}) não encontrado nas listagens do staging"
 
-# Clipping: círculo rosa de deco ausente
-if grep -qiE 'clipping-deco|portfolio-deco|rosa|pink-circle|ccd-portfolio-deco' /tmp/ccd-stg-clipping.html; then
-  echo "FAIL: deco rosa ainda presente em /clipping/"
-  exit 1
-fi
-echo "OK clipping sem deco rosa"
+echo "==> Clipping"
+absent clipping 'clipping-deco|portfolio-deco|pink-circle|ccd-portfolio-deco|ccd-pf__deco--pink' "sem deco rosa em /clipping/"
 
-# Blog: Leia mais em cards + placeholder quando sem imagem
-leia_count=$(grep -oiE 'Leia mais|leia-mais|more-link' /tmp/ccd-stg-blog.html | wc -l | tr -d ' ')
-if [ "${leia_count}" -ge 1 ]; then
-  echo "OK blog Leia mais markers count=${leia_count}"
-else
-  echo "FAIL: /blog/ sem 'Leia mais' nos cards"
-  exit 1
-fi
-if grep -qiE 'mesmerize-post-list-item-thumb-placeholder|post-thumb-container' /tmp/ccd-stg-blog.html; then
-  echo "OK blog thumb/placeholder container"
-else
-  echo "WARN: placeholder thumb nao encontrado (pode ser listagem so com imagens)"
-fi
-
-echo "OK smoke staging"
+echo "OK smoke staging (SHA servido: ${got})"

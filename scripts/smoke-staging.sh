@@ -152,6 +152,12 @@ echo "cards=${cards} leia_mais=${leia}"
 need blog '<style id="ccd-card-placeholder">' "CSS do placeholder de marca presente nas listagens"
 need blog 'aspect-ratio:3/2' "placeholder na proporção 3:2"
 need blog 'class="ccd-excerpt-text"' "resumo separado do 'Leia mais' (ccd-excerpt-text)"
+need blog "data-no-masonry" "grade de cards sem masonry"
+
+echo "==> Aceite visual"
+need home 'ellipse 50% 50% at 50% 50%' "gradiente difuso atrás do texto do hero"
+need post 'ccd-menu-section-active' "item Blog ativo no post"
+absent search 'class="[^"]*ccd-menu-section-active' "item Blog apagado na busca"
 
 # Post conhecido sem imagem destacada (slug): se aparecer em alguma listagem, o card deve usar o placeholder.
 KNOWN="metade-dos-diabeticos-morre-devido-a-infarto-ou-avc-mas-apenas-3-temem-essa-complicacao"

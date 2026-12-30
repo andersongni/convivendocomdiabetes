@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.3.0';
+		$ver = '2.3.1';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -744,23 +744,6 @@ body.single-post .post-navigation {
 	/* Paridade produção: topo da foto (rosto) acima da onda. */
 	background-position: 50% 0% !important;
 }
-.header-homepage::before {
-	content: "" !important;
-	display: block !important;
-	position: absolute !important;
-	inset: 0 !important;
-	z-index: 1 !important;
-	pointer-events: none !important;
-	/* Véu suave à direita — sem plaquinhas; foto à esquerda permanece acolhedora. */
-	background:
-		linear-gradient(
-			90deg,
-			rgba(8, 28, 42, 0) 0%,
-			rgba(8, 28, 42, 0.06) 38%,
-			rgba(8, 28, 42, 0.34) 62%,
-			rgba(8, 28, 42, 0.52) 100%
-		) !important;
-}
 .header-homepage .header-description,
 .header-homepage .header-description-row,
 .header-homepage .header-content,
@@ -768,27 +751,33 @@ body.single-post .post-navigation {
 	position: relative !important;
 	z-index: 2 !important;
 }
-/* Halo difuso atrás do bloco de texto (bordas sem caixa; sem sair do hero). */
+/*
+ * Gradiente difuso só atrás do bloco de texto (espelhado em ccd-perf.php).
+ * width/height auto anulam o clearfix do tema (div::before{width:0}), que zerava o halo.
+ * A elipse some antes das bordas do pseudo-elemento e para antes do rosto.
+ */
 .header-homepage .align-holder.right::before {
 	content: "" !important;
 	display: block !important;
 	position: absolute !important;
 	z-index: -1 !important;
 	pointer-events: none !important;
-	top: -0.75rem !important;
-	right: 0 !important;
-	bottom: -0.75rem !important;
-	left: 0 !important;
-	border-radius: 1.5rem !important;
+	width: auto !important;
+	height: auto !important;
+	top: -10rem !important;
+	right: -20rem !important;
+	bottom: -10rem !important;
+	left: -5rem !important;
 	background:
 		radial-gradient(
-			ellipse 90% 75% at 70% 45%,
-			rgba(8, 28, 42, 0.55) 0%,
-			rgba(8, 28, 42, 0.26) 48%,
-			rgba(8, 28, 42, 0) 74%
+			ellipse 50% 50% at 50% 50%,
+			rgba(34, 20, 12, 0.42) 0%,
+			rgba(34, 20, 12, 0.4) 56%,
+			rgba(34, 20, 12, 0.3) 69%,
+			rgba(34, 20, 12, 0.17) 80%,
+			rgba(34, 20, 12, 0.06) 90%,
+			rgba(34, 20, 12, 0) 100%
 		) !important;
-	filter: blur(14px);
-	opacity: 0.95;
 }
 .header-homepage .header-description {
 	display: block !important;
@@ -885,17 +874,6 @@ body.single-post .post-navigation {
 		/* Mobile: rosto no terço superior, acima da onda. */
 		background-position: 62% 0% !important;
 	}
-	.header-homepage::before {
-		/* Véu só na faixa inferior do texto — rosto permanece claro. */
-		background:
-			linear-gradient(
-				180deg,
-				rgba(8, 28, 42, 0) 0%,
-				rgba(8, 28, 42, 0.08) 38%,
-				rgba(8, 28, 42, 0.38) 68%,
-				rgba(8, 28, 42, 0.55) 100%
-			) !important;
-	}
 	.header-homepage .header-description-row {
 		padding-top: 6.75rem !important;
 		padding-bottom: 11.5rem !important;
@@ -907,19 +885,29 @@ body.single-post .post-navigation {
 		margin-left: 0 !important;
 		margin-right: auto !important;
 	}
+	/* Mobile: texto ocupa a largura toda logo abaixo do queixo; rampa curta no topo. */
 	.header-homepage .align-holder.right::before {
-		top: -0.75rem !important;
-		right: -0.5rem !important;
-		bottom: -0.75rem !important;
-		left: -0.75rem !important;
+		top: -2.5rem !important;
+		right: -1rem !important;
+		bottom: -8rem !important;
+		left: -1rem !important;
 		background:
-			radial-gradient(
-				ellipse 95% 75% at 40% 55%,
-				rgba(8, 28, 42, 0.62) 0%,
-				rgba(8, 28, 42, 0.3) 48%,
-				rgba(8, 28, 42, 0) 74%
+			linear-gradient(
+				180deg,
+				rgba(48, 18, 16, 0) 0,
+				rgba(48, 18, 16, 0.03) 0.8rem,
+				rgba(48, 18, 16, 0.09) 1.6rem,
+				rgba(48, 18, 16, 0.17) 2.4rem,
+				rgba(48, 18, 16, 0.24) 3.3rem,
+				rgba(48, 18, 16, 0.28) 5rem,
+				rgba(48, 18, 16, 0.32) 8.5rem,
+				rgba(48, 18, 16, 0.45) 11.5rem,
+				rgba(48, 18, 16, 0.45) calc(100% - 9rem),
+				rgba(48, 18, 16, 0.32) calc(100% - 6.5rem),
+				rgba(48, 18, 16, 0.17) calc(100% - 4rem),
+				rgba(48, 18, 16, 0.06) calc(100% - 2rem),
+				rgba(48, 18, 16, 0) 100%
 			) !important;
-		filter: blur(16px);
 	}
 	.header-homepage .align-holder.right .hero-title,
 	.header-homepage .align-holder.right .header-subtitle,

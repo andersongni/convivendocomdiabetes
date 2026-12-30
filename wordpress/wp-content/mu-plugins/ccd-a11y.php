@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.3.3';
+		$ver = '2.3.4';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -1208,6 +1208,38 @@ body:not(.home):not(.mesmerize-front-page) .ccd-page-chrome {
 	/* Mobile: o tema centraliza o texto do card. */
 	.post-list.row[data-no-masonry] .blog-post.card .post-excerpt .read-more {
 		align-self: center;
+	}
+	/*
+	 * Quebra no meio da palavra: h2 de 2.5rem do tema numa coluna de 229px
+	 * (três paddings somados: 17,6 + 16 + 32px por lado) com word-wrap:break-word.
+	 * Menos padding e título proporcional; o texto segue inteiro.
+	 */
+	.post-list.row[data-no-masonry] .blog-post.card .post-content {
+		padding: 0.75rem !important;
+	}
+	.post-list.row[data-no-masonry] .blog-post.card .post-content > .col-padding {
+		padding: 2rem 0.75rem 0;
+	}
+	.post-list.row[data-no-masonry] .blog-post.card .col-padding > .over,
+	.post-list.row[data-no-masonry] .blog-post.card .col-padding > .over-off {
+		padding: 1.25rem 0.75rem 0;
+	}
+	.post-list.row[data-no-masonry] .blog-post.card .entry-title {
+		font-size: clamp(1.5rem, 6.8vw, 2rem);
+		line-height: 1.25;
+	}
+}
+/* Duas colunas estreitas (992–1199px): mesmo ajuste proporcional. */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+	.post-list.row[data-no-masonry] .blog-post.card .post-content > .col-padding {
+		padding: 2rem 1rem 0;
+	}
+	.post-list.row[data-no-masonry] .blog-post.card .col-padding > .over,
+	.post-list.row[data-no-masonry] .blog-post.card .col-padding > .over-off {
+		padding: 1.5rem 1.25rem 0;
+	}
+	.post-list.row[data-no-masonry] .blog-post.card .entry-title {
+		font-size: 2rem;
 	}
 }
 

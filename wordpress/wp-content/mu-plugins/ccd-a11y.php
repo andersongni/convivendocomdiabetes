@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.2.6';
+		$ver = '2.3.0';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -450,7 +450,7 @@ span[style*="color:#FF00FF"],
 	color: var(--ccd-a11y-link-hover) !important;
 }
 
-/* Menu: tamanho minimo + contraste (hover igual ao tema) */
+/* Menu: tamanho minimo + contraste AA no item ativo e no hover */
 #main_menu a,
 ul.main-menu > li > a,
 .navigation-bar .main-menu > li > a,
@@ -469,13 +469,15 @@ ul.main-menu > li:not(.current-menu-item):not(.current_page_item).hover > a,
 .navigation-bar .main-menu > li:not(.current-menu-item):not(.current_page_item).hover > a,
 #menu-menu-principal > li:not(.current-menu-item):not(.current_page_item):hover > a,
 #menu-menu-principal > li:not(.current-menu-item):not(.current_page_item).hover > a {
-	color: #03a9f4 !important;
+	color: #0277bd !important; /* AA 4,8:1 no branco (#03a9f4 dava 2,63:1) */
 }
 #main_menu .current-menu-item > a,
 #main_menu .current_page_item > a,
 ul.main-menu > li.current-menu-item > a,
 #menu-menu-principal > li.current-menu-item > a {
-	color: #03a9f4 !important;
+	color: #0277bd !important;
+	/* Só a cor do sublinhado de 3px do tema: geometria intacta. */
+	border-bottom-color: #0277bd;
 }
 
 /*

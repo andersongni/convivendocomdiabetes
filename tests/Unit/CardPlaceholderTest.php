@@ -49,6 +49,23 @@ final class CardPlaceholderTest extends TestCase {
 		$this->assertSame( '', ccd_card_ph_harden_html( '' ) );
 	}
 
+	public function test_list_attrs_disable_masonry_only_on_listings(): void {
+		$this->assertSame( array(), ccd_card_ph_list_attrs( array() ) );
+		$GLOBALS['ccd_test']['is_home'] = true;
+		$this->assertSame( array( 'data-no-masonry' => '1' ), ccd_card_ph_list_attrs( array() ) );
+	}
+
+	public function test_thumb_fit_marks_only_images_far_from_3_2(): void {
+		$GLOBALS['ccd_test']['is_home'] = true;
+		$img = static function ( int $w, int $h ): array {
+			return array( 'width' => $w, 'height' => $h, 'class' => 'wp-post-image' );
+		};
+		$this->assertSame( 'wp-post-image', ccd_card_ph_thumb_fit( $img( 600, 400 ) )['class'] );
+		$this->assertStringContainsString( 'ccd-card-thumb-fit', ccd_card_ph_thumb_fit( $img( 400, 600 ) )['class'] );
+		$this->assertStringContainsString( 'ccd-card-thumb-fit', ccd_card_ph_thumb_fit( $img( 1000, 400 ) )['class'] );
+		$this->assertSame( array( 'src' => 'x' ), ccd_card_ph_thumb_fit( array( 'src' => 'x' ) ) );
+	}
+
 	public function test_css_has_ratio_and_no_image_without_logo(): void {
 		$css = ccd_card_ph_css( '' );
 		$this->assertStringContainsString( 'aspect-ratio:3/2', $css );

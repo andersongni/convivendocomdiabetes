@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.3.2';
+		$ver = '2.3.3';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -1124,10 +1124,90 @@ body:not(.home):not(.mesmerize-front-page) .ccd-page-chrome {
 	color: var(--ccd-a11y-link-hover) !important;
 	text-decoration: underline !important;
 }
+/*
+ * Grade em linhas (masonry desligado em ccd-card-placeholder.php): cards da mesma
+ * linha com a mesma altura e “Leia mais” na base. A cadeia flex precisa atravessar
+ * .col-padding, .over e o <p> do wpautop.
+ */
+.post-list.row[data-no-masonry] {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+}
+.post-list.row[data-no-masonry]::before,
+.post-list.row[data-no-masonry]::after {
+	display: none;
+}
+.post-list.row[data-no-masonry] > .post-list-item {
+	display: flex;
+	flex-direction: column;
+}
+.post-list.row[data-no-masonry] .blog-post.card {
+	flex: 1 1 auto;
+	height: auto;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-content {
+	height: auto;
+	padding: 1rem 1.1rem 0.75rem !important;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-thumbnail {
+	flex: 0 0 auto;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-thumbnail > a.post-list-item-thumb:has(> img) {
+	aspect-ratio: 3 / 2;
+	overflow: hidden;
+	background: #f3f7fa;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-thumbnail img {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	height: 100%;
+	margin: 0;
+	object-fit: cover;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-thumbnail img.ccd-card-thumb-fit {
+	object-fit: contain;
+	box-sizing: border-box;
+	padding-bottom: 68px; /* área coberta pelo bloco .over */
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-content > .col-padding,
+.post-list.row[data-no-masonry] .blog-post.card .col-padding > .over,
+.post-list.row[data-no-masonry] .blog-post.card .col-padding > .over-off,
+.post-list.row[data-no-masonry] .blog-post.card .post-excerpt > p:last-child {
+	display: flex;
+	flex-direction: column;
+	flex: 1 0 auto;
+	width: 100%;
+	box-sizing: border-box;
+	padding-bottom: 0;
+	margin-bottom: 0;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-excerpt {
+	margin-bottom: 0 !important;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-excerpt .ccd-excerpt-text {
+	margin-bottom: 0.5rem;
+}
+.post-list.row[data-no-masonry] .blog-post.card .post-excerpt .read-more {
+	align-self: flex-start;
+	padding-top: 0 !important;
+	gap: 0.35rem;
+}
+/* O tema posiciona o » em absoluto (top:1px); no fluxo flex ele acompanha a linha. */
+.post-list.row[data-no-masonry] .blog-post.card .read-more::after {
+	position: static;
+	line-height: 1;
+	transition: none;
+}
 @media (max-width: 767px) {
 	.blog-post.card,
 	.post-list .blog-post {
 		max-width: 100% !important;
+	}
+	/* Mobile: o tema centraliza o texto do card. */
+	.post-list.row[data-no-masonry] .blog-post.card .post-excerpt .read-more {
+		align-self: center;
 	}
 }
 

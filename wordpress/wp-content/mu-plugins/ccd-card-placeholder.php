@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const CCD_CARD_PH_VERSION = '1.0.0';
+const CCD_CARD_PH_VERSION = '1.1.0';
 
 /**
  * Listagens que usam o template de card do tema.
@@ -50,6 +50,42 @@ function ccd_card_ph_force_placeholder( $value ) {
 	return ccd_card_ph_is_listing() ? true : $value;
 }
 add_filter( 'theme_mod_blog_show_post_thumb_placeholder', 'ccd_card_ph_force_placeholder' );
+
+/**
+ * Desliga o masonry do tema (atributo nativo data-no-masonry): grade em linhas.
+ *
+ * @param array $atts Atributos de .post-list.
+ * @return array
+ */
+function ccd_card_ph_list_attrs( $atts ) {
+	if ( is_array( $atts ) && ccd_card_ph_is_listing() ) {
+		$atts['data-no-masonry'] = '1';
+	}
+	return $atts;
+}
+add_filter( 'mesmerize_print_blog_list_attrs', 'ccd_card_ph_list_attrs' );
+
+/**
+ * Moldura 3:2: imagens longe dessa proporção aparecem inteiras (sem corte).
+ *
+ * @param array $attr Atributos da imagem.
+ * @return array
+ */
+function ccd_card_ph_thumb_fit( $attr ) {
+	if ( ! is_array( $attr ) || empty( $attr['width'] ) || empty( $attr['height'] ) ) {
+		return $attr;
+	}
+	$class = isset( $attr['class'] ) ? (string) $attr['class'] : '';
+	if ( strpos( $class, 'wp-post-image' ) === false || ! ccd_card_ph_is_listing() ) {
+		return $attr;
+	}
+	$ratio = (float) $attr['width'] / (float) $attr['height'];
+	if ( $ratio < 1.3 || $ratio > 1.8 ) {
+		$attr['class'] = $class . ' ccd-card-thumb-fit';
+	}
+	return $attr;
+}
+add_filter( 'wp_get_attachment_image_attributes', 'ccd_card_ph_thumb_fit', 30 );
 
 /**
  * Placeholder não é link útil: remove da ordem de tabulação e da árvore a11y

@@ -46,7 +46,7 @@ add_action(
 		if ( ! ccd_a11y_enabled() || ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 			return;
 		}
-		$ver = '2.3.1';
+		$ver = '2.3.2';
 		if ( get_option( 'ccd_a11y_cache_bust' ) === $ver ) {
 			return;
 		}
@@ -55,6 +55,57 @@ add_action(
 	},
 	1
 );
+
+/**
+ * Item "Blog" (page_for_posts) ativo em categorias e posts.
+ * Não usa current_page_parent: o WordPress também a aplica na busca.
+ *
+ * @param mixed $item Item do menu.
+ * @return bool
+ */
+function ccd_a11y_is_blog_section_item( $item ) {
+	if ( ! ccd_a11y_enabled() || ! is_object( $item ) || is_search() || is_404() ) {
+		return false;
+	}
+	if ( ! ( is_category() || is_singular( 'post' ) ) ) {
+		return false;
+	}
+	$blog = (int) get_option( 'page_for_posts' );
+	return $blog > 0
+		&& isset( $item->type, $item->object, $item->object_id )
+		&& $item->type === 'post_type'
+		&& $item->object === 'page'
+		&& (int) $item->object_id === $blog;
+}
+
+/**
+ * Reaproveita a classe do core: mesma cor e mesmo sublinhado de 3px do tema.
+ *
+ * @param array $classes Classes do item.
+ * @param mixed $item    Item do menu.
+ * @return array
+ */
+function ccd_a11y_blog_section_classes( $classes, $item = null ) {
+	if ( is_array( $classes ) && ccd_a11y_is_blog_section_item( $item ) ) {
+		$classes[] = 'current-menu-item';
+		$classes[] = 'ccd-menu-section-active';
+	}
+	return $classes;
+}
+add_filter( 'nav_menu_css_class', 'ccd_a11y_blog_section_classes', 10, 2 );
+
+/**
+ * @param array $atts Atributos do link.
+ * @param mixed $item Item do menu.
+ * @return array
+ */
+function ccd_a11y_blog_section_atts( $atts, $item = null ) {
+	if ( is_array( $atts ) && empty( $atts['aria-current'] ) && ccd_a11y_is_blog_section_item( $item ) ) {
+		$atts['aria-current'] = 'true';
+	}
+	return $atts;
+}
+add_filter( 'nav_menu_link_attributes', 'ccd_a11y_blog_section_atts', 10, 2 );
 
 /**
  * Sobe a arvore ate a categoria raiz (sem pai).

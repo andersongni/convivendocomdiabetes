@@ -1,0 +1,8 @@
+{
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "install": "bash scripts/cloud/install.sh",
+  "start": "bash scripts/cloud/start.sh"
+}

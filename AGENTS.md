@@ -87,6 +87,19 @@ Registro canônico: `docs/decisoes-sprint-0.md`.
 - Local: `DISABLE_WP_CRON=1`; perfil compose `wp-cron` parado até decisão posterior.
 - Publicação em produção: `docs/publicacao-futura.md` (etapa separada).
 
+## Cursor Cloud specific instructions
+
+Ambiente de Cloud Agent (VM Ubuntu). Não substitui o localhost nem o Railway.
+
+- Branch de trabalho: `jornada-melhorias-local`. Produção Railway continua congelada nesta jornada.
+- Setup versionado: `.cursor/environment.json`, `.cursor/Dockerfile`, `scripts/cloud/install.sh`, `scripts/cloud/start.sh`.
+- Site no agente: `http://localhost:8080` via `docker compose`. Safe-mode local ligado (`CCD_LOCAL_SAFE_MODE=1`, Drive off, Mailpit).
+- `.env`, `wordpress/wp-config.php`, dumps e uploads **não** estão no Git. O start gera `.env`/`wp-config` de desenvolvimento se faltarem.
+- Conteúdo parecido com o localhost só entra por dump **sanitizado** + `uploads.tgz` em `local-snapshots/cloud-data/` (gitignored) ou pelas URLs secretas `CCD_CLOUD_DUMP_URL` / `CCD_CLOUD_UPLOADS_URL`. Sem dump, o start importa só `db/schema.sql`.
+- Export local (não altera o MySQL vivo): `bash ./scripts/cloud/export-sanitized.sh` ou `.\scripts\cloud\export-sanitized.ps1`.
+- Testes: `composer test`. E2E local do Compose: `CCD_E2E_BASE_URL=http://localhost:8080` em `e2e/`.
+- Não commitar dumps, `.env`, salts, nem secrets de produção/Railway. Não apontar o Cloud Agent para produção.
+
 ## ccd-backup (estado Sprint 0.5)
 
 - Export local `.ccdbackup` e import síncrono explícito (`run_sync`) provados; restore em ambiente descartável (`docker-compose.restore.yml`, projeto `ccd-restore`) provado.

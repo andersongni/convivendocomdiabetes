@@ -8,6 +8,13 @@ cd "$ROOT"
 echo "[cloud-start] repo=$ROOT"
 bash "$ROOT/scripts/cloud/prepare-files.sh"
 
+if [ -f "$ROOT/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT/.env"
+  set +a
+fi
+
 sudo service docker start >/dev/null 2>&1 || true
 for i in $(seq 1 40); do
   if sudo docker info >/dev/null 2>&1; then
@@ -69,6 +76,64 @@ db_posts() {
   sudo docker compose exec -T db bash -lc 'mysql -N -uwordpress -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "SELECT COUNT(*) FROM wp_posts"' 2>/dev/null || echo 0
 }
 
+db_has_posts_table() {
+  local found
+  found="$(sudo docker compose exec -T db bash -lc 'mysql -N -uwordpress -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "SHOW TABLES LIKE '\''wp_posts'\''"' 2>/dev/null | tr -d "[:space:]")"
+  [ "$found" = "wp_posts" ]
+}
+
+db_siteurl() {
+  sudo docker compose exec -T db bash -lc 'mysql -N -uwordpress -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "SELECT option_value FROM wp_options WHERE option_name='\''siteurl'\'' LIMIT 1"' 2>/dev/null | tr -d "[:space:]"
+}
+
+wp_cli() {
+  local wp_cid net
+  wp_cid="$(sudo docker compose ps -q wordpress)"
+  net="$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$wp_cid")"
+  sudo docker run --rm --network "$net" \
+    -e WORDPRESS_DB_HOST=db:3306 \
+    -e WORDPRESS_DB_USER="${WORDPRESS_DB_USER:-wordpress}" \
+    -e WORDPRESS_DB_PASSWORD="${WORDPRESS_DB_PASSWORD:-wordpress}" \
+    -e WORDPRESS_DB_NAME="${WORDPRESS_DB_NAME:-convivend62e9f3c_ccd}" \
+    -v "$ROOT/wordpress:/var/www/html" \
+    wordpress:cli-php8.3 \
+    wp --allow-root "$@"
+}
+
+bootstrap_schema_only_site() {
+  local siteurl admin_user admin_pass admin_file users
+  siteurl="$(db_siteurl || true)"
+  if [ -z "$siteurl" ]; then
+    echo "[cloud-start] schema-only DB has no siteurl; seeding local URL options"
+    # Schema tables without siteurl make WordPress die in is_blog_installed().
+    sudo docker compose exec -T db bash -lc 'mysql -uwordpress -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "INSERT INTO wp_options (option_name, option_value, autoload) VALUES ('\''siteurl'\'','\''http://localhost:8080'\'','\''yes'\''),('\''home'\'','\''http://localhost:8080'\'','\''yes'\'') ON DUPLICATE KEY UPDATE option_value=VALUES(option_value);"'
+  fi
+
+  echo "[cloud-start] ensuring schema-only WordPress can boot"
+  wp_cli core update-db
+
+  admin_user="${CCD_CLOUD_WP_ADMIN_USER:-cloud}"
+  admin_pass="${CCD_CLOUD_WP_ADMIN_PASS:-}"
+  admin_file="$ROOT/secrets/cloud-wp-admin.local"
+  users="$(wp_cli user list --field=user_login 2>/dev/null || true)"
+  if ! printf '%s\n' "$users" | grep -qx "$admin_user"; then
+    if [ -z "$admin_pass" ]; then
+      mkdir -p "$ROOT/secrets"
+      if [ ! -s "$admin_file" ]; then
+        openssl rand -base64 18 | tr -d '\n' > "$admin_file"
+        chmod 600 "$admin_file"
+      fi
+      admin_pass="$(cat "$admin_file")"
+    fi
+    echo "[cloud-start] creating local Cloud WP admin"
+    wp_cli user create "$admin_user" cloud@localhost.invalid --role=administrator --user_pass="$admin_pass"
+  fi
+
+  if wp_cli theme is-installed empowerwp >/dev/null 2>&1; then
+    wp_cli theme activate empowerwp
+  fi
+}
+
 DUMP="local-snapshots/cloud-data/sanitized.sql"
 posts="$(db_posts | tr -d "[:space:]")"
 if [ -z "$posts" ]; then
@@ -83,9 +148,13 @@ if [ -f "$DUMP" ] && [ -s "$DUMP" ]; then
   else
     echo "[cloud-start] DB already has posts ($posts); skip dump import"
   fi
-elif [ "$posts" = "0" ] && [ -f db/schema.sql ]; then
+elif [ -f db/schema.sql ] && ! db_has_posts_table; then
   echo "[cloud-start] no sanitized dump; importing db/schema.sql"
-  sudo docker compose exec -T db bash -lc 'mysql -uwordpress -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < db/schema.sql || true
+  sudo docker compose exec -T db bash -lc 'mysql -uwordpress -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < db/schema.sql
+  bootstrap_schema_only_site
+elif [ -f db/schema.sql ]; then
+  echo "[cloud-start] no sanitized dump; schema already present"
+  bootstrap_schema_only_site
 else
   echo "[cloud-start] no sanitized dump available; leaving current DB as-is"
 fi

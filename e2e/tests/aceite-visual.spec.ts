@@ -91,6 +91,34 @@ test.describe('aceite visual', () => {
     }
   });
 
+  test('lupa: sublinhado na mesma coordenada fracionária de CONTATO', async ({ page }) => {
+    for (const width of [1912, 1920, 1440, 1280, 1024]) {
+      await open(page, '/contato/', width);
+      const hover = page.locator('#main_menu .ccd-nav-search__toggle');
+      await hover.hover();
+      const edges = () =>
+        page.evaluate(() => {
+          const a = document.querySelector('#main_menu .current-menu-item > a, #main_menu .current_page_item > a')!;
+          const t = document.querySelector('#main_menu .ccd-nav-search__toggle')!;
+          const ab = parseFloat(getComputedStyle(a).borderBottomWidth);
+          const tb = parseFloat(getComputedStyle(t).borderBottomWidth);
+          const ar = a.getBoundingClientRect();
+          const tr = t.getBoundingClientRect();
+          return { aTop: ar.bottom - ab, aBot: ar.bottom, tTop: tr.bottom - tb, tBot: tr.bottom, sameLine: Math.abs(ar.top - tr.top) < 0.01 };
+        });
+      const h = await edges();
+      expect(h.sameLine, `${width} hover`).toBeTruthy();
+      expect(h.tTop, `${width} hover topo`).toBe(h.aTop);
+      expect(h.tBot, `${width} hover base`).toBe(h.aBot);
+      if (width === 1024) continue;
+      await hover.click();
+      await page.waitForTimeout(350);
+      const o = await edges();
+      expect(o.tTop, `${width} aberto topo`).toBe(o.aTop);
+      expect(o.tBot, `${width} aberto base`).toBe(o.aBot);
+    }
+  });
+
   test('menu: hover em #0277bd e anel de foco por Tab', async ({ page }) => {
     await open(page, '/', 1440);
     const link = page.locator('#main_menu > li:nth-child(2) > a');

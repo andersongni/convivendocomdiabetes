@@ -103,3 +103,9 @@ else
   ' "$tmp"
   mv "$tmp" wordpress/wp-config.php
 fi
+
+# mktemp creates 0600 files. Apache in the Compose container runs as www-data
+# and must be able to read the bind-mounted wp-config.php.
+if [ -f wordpress/wp-config.php ]; then
+  chmod 644 wordpress/wp-config.php
+fi

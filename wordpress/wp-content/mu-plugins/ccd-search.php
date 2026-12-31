@@ -18,7 +18,7 @@ function ccd_search_cache_bust() {
 	if ( ! function_exists( 'ccd_page_cache_purge_all' ) ) {
 		return;
 	}
-	$ver = '1.5.4';
+	$ver = '1.5.5';
 	if ( get_option( 'ccd_search_cache_bust' ) === $ver ) {
 		return;
 	}
@@ -686,22 +686,29 @@ ul.main-menu > li.ccd-nav-search {
 	box-sizing: border-box;
 	min-width: 40px;
 	width: auto;
-	/* = <a> do menu (line-height 1.4 + padding .85rem*2) + borda de 3px do sublinhado. */
-	height: calc(1.4 * 0.9375rem + 1.7rem + 3px);
-	padding: 0 0.85rem;
+	height: auto;
+	/* Mesma caixa do <a> do menu: o sublinhado acompanha a borda usada, sem somar 3px fixos. */
+	padding: 0.85rem;
 	margin: 0;
 	border: 0;
 	border-bottom: 3px solid transparent;
 	border-radius: 0;
 	background: transparent;
 	color: #243944;
-	font: inherit;
+	font-size: 0.9375rem;
 	font-weight: 600;
 	letter-spacing: 0.02em;
-	line-height: 1.2;
+	line-height: 1.4;
 	cursor: pointer;
 	appearance: none;
 	-webkit-appearance: none;
+	flex: 0 0 auto;
+}
+/* O <a> ganha altura pela linha do texto; o botão só tem o ícone. O strut repete essa linha. */
+.ccd-nav-search__toggle::before {
+	content: "";
+	width: 0;
+	height: 1.4em;
 	flex: 0 0 auto;
 }
 /* Sublinhado: só hover / foco visível / busca aberta (mesma cor e espessura dos itens). */
